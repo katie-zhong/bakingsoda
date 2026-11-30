@@ -86,7 +86,10 @@ export async function saveLink(input: { url: string } & Placement): Promise<Acti
 
     let [preview] = await db.select().from(linkPreviews).where(eq(linkPreviews.urlKey, key));
     let kind: "link" | "file" = "link";
-    if (!preview) {
+    // A cached preview with no picture may have been a bad moment (site
+    // down, storage misconfigured): try again once it's 10 minutes old.
+    const stale = preview && !preview.imageUrl && Date.now() - preview.fetchedAt.getTime() > 10 * 60_000;
+    if (!preview || stale) {
       const u = await unfurl(raw).catch((e: Error) => {
         // A private address is refused outright; anything else (DNS, the
         // site being down) still saves the bare link — a card from text.
@@ -103,25 +106,27 @@ export async function saveLink(input: { url: string } & Placement): Promise<Acti
             console.error("[preview image not stored]", u.imageUrl, e);
             return null;
           });
-        } else if (buf) {
-          // no storage yet: point at the site's own image
+        }
+        if (buf && !image) {
+          // no storage (or it failed): point at the site's own image
           const size = await measure(buf);
           image = { url: u.imageUrl, w: size?.w ?? null, h: size?.h ?? null };
         }
       }
+      const fresh = {
+        title: u.title,
+        description: u.description,
+        author: u.author,
+        platform: u.platform,
+        imageUrl: image?.url ?? null,
+        imageW: image?.w ?? null,
+        imageH: image?.h ?? null,
+        fetchedAt: new Date(),
+      };
       [preview] = await db
         .insert(linkPreviews)
-        .values({
-          urlKey: key,
-          title: u.title,
-          description: u.description,
-          author: u.author,
-          platform: u.platform,
-          imageUrl: image?.url ?? null,
-          imageW: image?.w ?? null,
-          imageH: image?.h ?? null,
-        })
-        .onConflictDoUpdate({ target: linkPreviews.urlKey, set: { fetchedAt: new Date() } })
+        .values({ urlKey: key, ...fresh })
+        .onConflictDoUpdate({ target: linkPreviews.urlKey, set: fresh })
         .returning();
     } else if (raw.toLowerCase().split("?")[0].endsWith(".pdf")) {
       kind = "file";
