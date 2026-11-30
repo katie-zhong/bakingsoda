@@ -43,6 +43,7 @@ src/
   app/
     page.tsx                 ← landing (public)
     demo/                    ← the clickable prototype, no account (public)
+      new-project/           ← click-through of starting a project; proposals listed in its html
     auth/                    ← sign-in / sign-up
     (app)/                   ← signed-in surfaces, share the sidebar chrome
       actions.ts             ← EVERY write: capture, projects, tags, annotations
