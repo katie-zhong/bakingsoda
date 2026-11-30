@@ -33,7 +33,8 @@ file. Decisions with tradeoffs are recorded in
 
 ```bash
 npm install
-cp .env.example .env.local   # add your Neon DATABASE_URL
+neon link --project-id dark-salad-94440428   # pulls Neon vars into .env.local
+# then add NEON_AUTH_COOKIE_SECRET to .env.local (see .env.example)
 npx drizzle-kit push          # create tables from src/db/schema.ts
 npm run dev                   # http://localhost:3000
 ```
