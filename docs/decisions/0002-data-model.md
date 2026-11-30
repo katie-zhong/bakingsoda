@@ -1,6 +1,6 @@
 # ADR-0002: model the provenance graph, not two lists
 
-**Status:** accepted · 2026-07-17
+**Status:** accepted · 2026-07-17 · table layout superseded by ADR-0006
 
 ## Context
 The differentiating data is the LINK between inspiration and shipped

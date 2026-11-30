@@ -1,33 +1,58 @@
 /**
  * bakingsoda — data model
  * ------------------------------------------------------------------
- * The core idea of this schema is the PROVENANCE GRAPH:
+ * The core idea is the PROVENANCE GRAPH: what inspired a project, how
+ * it was made, and what came out of it. Everything you save is an
+ * ARTIFACT, and a project arranges artifacts into three stages:
  *
- *   items (inspiration in)  →  projects (the work)  →  artifacts (output out)
+ *   inspiration  →  process  →  output
  *
- * Everything else — ingredients, tags, events, profiles — hangs off
- * that spine. If you understand these tables, you understand the app.
+ * The same artifact can sit in many projects and many stages, or in
+ * none (the general inspiration bucket). Notes, ink and stickies are
+ * ANNOTATIONS on an artifact. See ADR-0006 for why the model is shaped
+ * this way, and what it replaced.
  *
- * Conventions used here:
- *  - Every table has a text `id` (nanoid generated in app code) rather
- *    than serial ints. Ids never leak information and are safe in URLs.
- *  - Timestamps are `timestamptz` (UTC). The timeline slider and
- *    "dates tracked automatically" both fall out of these for free.
- *  - Enums are pgEnum so the database rejects invalid states, not just
- *    the TypeScript compiler.
- *  - Fork-ability is pre-planned via nullable `forkedFrom*` columns.
- *    We don't build forking in v1, but the graph can already express it.
+ * Conventions:
+ *  - Our ids are nanoid text (safe in URLs, leak nothing). User ids are
+ *    uuids because they come from Neon Auth's `neon_auth.user` table.
+ *  - Timestamps are timestamptz (UTC). Nobody types dates: the timeline
+ *    is `project_artifacts.added_at`.
+ *  - Enums are pgEnum so the database rejects invalid states.
+ *  - `data` jsonb columns hold shape-specific detail (stroke points,
+ *    sticky geometry). They are validated with zod where written.
  */
 import {
   pgTable,
+  pgSchema,
   pgEnum,
   text,
-  boolean,
   integer,
+  jsonb,
+  uuid,
   timestamp,
   index,
   uniqueIndex,
+  primaryKey,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+
+const createdAt = () =>
+  timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+
+/* ------------------------------------------------------------------ */
+/* users — owned by Neon Auth (ADR-0005). Declared here only so our    */
+/* tables can reference it. Never migrate or write it ourselves.       */
+/* ------------------------------------------------------------------ */
+const neonAuth = pgSchema("neon_auth");
+export const authUsers = neonAuth.table("user", {
+  id: uuid("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  image: text("image"),
+});
+
+const userId = (name = "user_id") =>
+  uuid(name).notNull().references(() => authUsers.id, { onDelete: "cascade" });
 
 /* ------------------------------------------------------------------ */
 /* Enums — the vocabulary of the app                                   */
@@ -41,268 +66,191 @@ export const projectStatus = pgEnum("project_status", [
   "flat", // orphaned — it just didn't rise, no shame
 ]);
 
-/** Everything defaults to private. Public is an explicit choice. */
-export const visibility = pgEnum("visibility", ["private", "public"]);
+/**
+ * Private by default. `unlisted` = anyone with the share link (an
+ * unguessable /s/<token> URL). `public` = also on the profile.
+ */
+export const visibility = pgEnum("visibility", ["private", "unlisted", "public"]);
 
-/** What kind of thing a saved inspiration is. Drives card rendering. */
-export const itemKind = pgEnum("item_kind", [
-  "tweet",
-  "pin",
-  "video",
-  "article",
-  "paper",
-  "figma",
-  "image",
-  "pdf",
-  "repo",
-  "other",
-]);
+/** Where an artifact sits in a project. */
+export const stage = pgEnum("stage", ["inspiration", "process", "output"]);
 
-/** What kind of thing a shipped artifact is. */
+/**
+ * What an artifact is. Deliberately coarse: `platform` (substack, x,
+ * youtube…) carries the finer flavor as free text, so a new site never
+ * needs a migration.
+ */
 export const artifactKind = pgEnum("artifact_kind", [
-  "tweet_thread",
-  "repo",
-  "blog_post",
-  "video",
-  "demo",
-  "other",
+  "link", // a web page; url is the page
+  "image", // a pasted or dropped image; url is the stored file
+  "file", // a pdf, video, etc.; url is the stored file
+  "note", // a written note; description is the body, no url
 ]);
 
-/** Ingredient categories shown on the recipe strip. */
-export const ingredientKind = pgEnum("ingredient_kind", [
-  "tool", // figma, react, claude api…
-  "font", // syne, inter…
-  "color", // hex values, rendered as swatches
-  "library", // tone.js, drizzle…
+/** Where an artifact's picture came from. Null = we draw a card from text. */
+export const snapshotSource = pgEnum("snapshot_source", [
+  "link_preview", // the page's own preview image (og:image, oEmbed thumbnail)
+  "screen_capture", // what was on the user's screen when they saved it
+  "upload", // the user pasted or dropped the image itself
 ]);
 
-/** How a project's inspiration wall is arranged (user-authored). */
-export const arrangement = pgEnum("arrangement", ["collage", "sequence"]);
-
-/** Hero media slot on a project page. */
-export const coverKind = pgEnum("cover_kind", ["image", "video", "demo"]);
+/** Annotation types. `voice` is planned: add it here, no other change. */
+export const annotationKind = pgEnum("annotation_kind", ["ink", "sticky", "comment"]);
 
 /* ------------------------------------------------------------------ */
-/* users — one row per account, doubles as the public profile          */
+/* profiles — what Neon Auth doesn't store: the public handle and bio  */
 /* ------------------------------------------------------------------ */
-export const users = pgTable(
-  "users",
+export const profiles = pgTable(
+  "profiles",
   {
-    id: text("id").primaryKey(),
+    userId: userId().primaryKey(),
     /** URL identity: bakingsoda.dev/@handle */
     handle: text("handle").notNull(),
-    name: text("name").notNull(),
     bio: text("bio"),
-    avatarUrl: text("avatar_url"),
-    /** Which projects are spotlighted on the profile, ordered. */
-    spotlightProjectIds: text("spotlight_project_ids").array(),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
+    createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("users_handle_idx").on(t.handle)],
+  (t) => [uniqueIndex("profiles_handle_idx").on(t.handle)],
 );
 
 /* ------------------------------------------------------------------ */
-/* items — a saved piece of inspiration (the input side of the graph)  */
-/* ------------------------------------------------------------------ */
-export const items = pgTable(
-  "items",
-  {
-    id: text("id").primaryKey(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    url: text("url").notNull(),
-    kind: itemKind("kind").notNull().default("other"),
-    /** Unfurled metadata — filled by the capture pipeline (ADR-0004). */
-    title: text("title"),
-    description: text("description"),
-    authorHandle: text("author_handle"), // e.g. @sailorhg
-    sourcePlatform: text("source_platform"), // twitter, pinterest, arxiv…
-    imageUrl: text("image_url"),
-    visibility: visibility("visibility").notNull().default("private"),
-    /** Fork pre-plan: set when a user saves someone else's public item. */
-    forkedFromItemId: text("forked_from_item_id"),
-    savedAt: timestamp("saved_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (t) => [
-    // The board is always "this user's items, newest first" — one index
-    // serves the hot path.
-    index("items_user_saved_idx").on(t.userId, t.savedAt),
-  ],
-);
-
-/* ------------------------------------------------------------------ */
-/* projects — the work itself (the middle of the graph)                */
-/* ------------------------------------------------------------------ */
-export const projects = pgTable(
-  "projects",
-  {
-    id: text("id").primaryKey(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    /** URL identity: /projects/uncorked */
-    slug: text("slug").notNull(),
-    name: text("name").notNull(),
-    description: text("description"),
-    status: projectStatus("status").notNull().default("fermenting"),
-    visibility: visibility("visibility").notNull().default("private"),
-    /** Hero media: an image, a video, or an embedded live demo. */
-    coverKind: coverKind("cover_kind"),
-    coverUrl: text("cover_url"),
-    /** "how i made it" — markdown, user-edited, later draftable by AI. */
-    howIMadeIt: text("how_i_made_it"),
-    /** How the inspiration wall renders (user's authored arrangement). */
-    arrangement: arrangement("arrangement").notNull().default("collage"),
-    /**
-     * Dates are DERIVED (first linked item → last artifact), then cached
-     * here so list views never need aggregate queries. Recomputed on
-     * write, not read. Nobody types dates; nobody tracks hours.
-     */
-    startedAt: timestamp("started_at", { withTimezone: true }),
-    finishedAt: timestamp("finished_at", { withTimezone: true }),
-    forkedFromProjectId: text("forked_from_project_id"),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (t) => [uniqueIndex("projects_user_slug_idx").on(t.userId, t.slug)],
-);
-
-/* ------------------------------------------------------------------ */
-/* project_items — the edge that makes this a graph, not two lists     */
-/* ------------------------------------------------------------------ */
-/**
- * Many-to-many on purpose: one tweet can inspire three projects, and
- * that's exactly the kind of connection the obsidian-style graph view
- * (post-MVP) will want to draw.
- */
-export const projectItems = pgTable(
-  "project_items",
-  {
-    projectId: text("project_id")
-      .notNull()
-      .references(() => projects.id, { onDelete: "cascade" }),
-    itemId: text("item_id")
-      .notNull()
-      .references(() => items.id, { onDelete: "cascade" }),
-    /** User-controlled ordering within the arrangement. */
-    position: integer("position").notNull().default(0),
-    /** Optional caption when arrangement = "sequence". */
-    caption: text("caption"),
-    linkedAt: timestamp("linked_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("project_items_pk").on(t.projectId, t.itemId),
-    index("project_items_item_idx").on(t.itemId), // reverse traversal
-  ],
-);
-
-/* ------------------------------------------------------------------ */
-/* artifacts — what you shipped (the output side of the graph)         */
+/* artifacts — anything saved: inspiration, process, or output         */
 /* ------------------------------------------------------------------ */
 export const artifacts = pgTable(
   "artifacts",
   {
     id: text("id").primaryKey(),
-    projectId: text("project_id")
-      .notNull()
-      .references(() => projects.id, { onDelete: "cascade" }),
-    url: text("url").notNull(),
-    kind: artifactKind("kind").notNull().default("other"),
-    /** Same unfurl treatment as items — artifacts get preview cards too. */
+    userId: userId(),
+    kind: artifactKind("kind").notNull(),
+    /** The web page for a link; the stored file for an image or file. */
+    url: text("url"),
     title: text("title"),
+    /** The page summary for a link; the body text for a note. */
     description: text("description"),
-    imageUrl: text("image_url"),
-    publishedAt: timestamp("published_at", { withTimezone: true })
+    author: text("author"), // e.g. @sailorhg
+    platform: text("platform"), // substack, x, pinterest, arxiv…
+    /** The picture we show and annotate. Width/height keep its aspect. */
+    snapshotUrl: text("snapshot_url"),
+    snapshotSource: snapshotSource("snapshot_source"),
+    snapshotW: integer("snapshot_w"),
+    snapshotH: integer("snapshot_h"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // The general board is "this user's artifacts, newest first".
+    index("artifacts_user_created_idx").on(t.userId, t.createdAt),
+  ],
+);
+
+/* ------------------------------------------------------------------ */
+/* projects — the work itself                                          */
+/* ------------------------------------------------------------------ */
+export const projects = pgTable(
+  "projects",
+  {
+    id: text("id").primaryKey(),
+    userId: userId(),
+    /** URL identity for public projects: /@handle/slug */
+    slug: text("slug").notNull(),
+    name: text("name").notNull(),
+    description: text("description"),
+    status: projectStatus("status").notNull().default("fermenting"),
+    visibility: visibility("visibility").notNull().default("private"),
+    /** Unguessable id for the share link (/s/<token>). Rotate to revoke. */
+    shareToken: text("share_token").notNull(),
+    /** Hero media is just one of the project's artifacts. */
+    coverArtifactId: text("cover_artifact_id").references(
+      (): AnyPgColumn => artifacts.id,
+      { onDelete: "set null" },
+    ),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("artifacts_project_idx").on(t.projectId)],
+  (t) => [
+    uniqueIndex("projects_user_slug_idx").on(t.userId, t.slug),
+    uniqueIndex("projects_share_token_idx").on(t.shareToken),
+  ],
 );
 
 /* ------------------------------------------------------------------ */
-/* ingredients — the recipe strip                                      */
-/* ------------------------------------------------------------------ */
-export const ingredients = pgTable(
-  "ingredients",
-  {
-    id: text("id").primaryKey(),
-    projectId: text("project_id")
-      .notNull()
-      .references(() => projects.id, { onDelete: "cascade" }),
-    kind: ingredientKind("kind").notNull(),
-    /** "figma", "syne", "#7FB5A8", "tone.js" — rendering depends on kind. */
-    value: text("value").notNull(),
-    /** True when the extractor suggested it rather than the user. */
-    autoExtracted: boolean("auto_extracted").notNull().default(false),
-    /**
-     * Auto-extracted ingredients start unconfirmed and render with the
-     * ✓ keep / ✕ affordance. User-added ingredients are born confirmed.
-     */
-    confirmed: boolean("confirmed").notNull().default(true),
-  },
-  (t) => [index("ingredients_project_idx").on(t.projectId)],
-);
-
-/* ------------------------------------------------------------------ */
-/* events — the project timeline                                       */
+/* project_artifacts — the edge that makes this a graph                */
 /* ------------------------------------------------------------------ */
 /**
- * One row per notable moment ("wind-chime trigger working"). Feeds:
- *  1. the timeline inside "how i made it"
- *  2. the future AI draft ("draft this from my timeline")
- *  3. the post-MVP taste-over-time slider
+ * One row per (project, artifact, stage). An artifact can be in many
+ * projects and in several stages of one project; an artifact with no
+ * rows here lives only in the general inspiration bucket. `stage` is
+ * required, so anything in a project always has a stage.
  */
-export const events = pgTable(
-  "events",
+export const projectArtifacts = pgTable(
+  "project_artifacts",
   {
-    id: text("id").primaryKey(),
     projectId: text("project_id")
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
-    note: text("note").notNull(),
-    /** Optional link (commit, tweet, figma file) backing the moment. */
-    url: text("url"),
-    occurredAt: timestamp("occurred_at", { withTimezone: true })
+    artifactId: text("artifact_id")
       .notNull()
-      .defaultNow(),
+      .references(() => artifacts.id, { onDelete: "cascade" }),
+    stage: stage("stage").notNull(),
+    /** User-controlled order within the stage. */
+    position: integer("position").notNull().default(0),
+    /** Doubles as the timeline: when this entered the project. */
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("events_project_time_idx").on(t.projectId, t.occurredAt)],
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.artifactId, t.stage] }),
+    index("project_artifacts_artifact_idx").on(t.artifactId), // reverse traversal
+  ],
 );
 
 /* ------------------------------------------------------------------ */
-/* tags — one flexible taxonomy, applied to items and projects         */
+/* annotations — ink, stickies and comments on an artifact             */
+/* ------------------------------------------------------------------ */
+/**
+ * Attached to the artifact, so notes on general inspiration work with
+ * no project at all. `project_id` set = the note only shows inside that
+ * project (and on its share page); null = it follows the artifact.
+ *
+ * Positions in `data` are 0–1 fractions of the snapshot, so they land
+ * in the same place at any screen width.
+ *   ink:     { points: [x, y, pressure][], color, size }
+ *   sticky:  { x, y, w, h, color }        body = the text
+ *   comment: { x, y }                     body = the text
+ *   voice (later): { x, y, audioUrl, durationMs }
+ */
+export const annotations = pgTable(
+  "annotations",
+  {
+    id: text("id").primaryKey(),
+    artifactId: text("artifact_id")
+      .notNull()
+      .references(() => artifacts.id, { onDelete: "cascade" }),
+    projectId: text("project_id").references(() => projects.id, {
+      onDelete: "cascade",
+    }),
+    authorId: userId("author_id"),
+    kind: annotationKind("kind").notNull(),
+    body: text("body"),
+    data: jsonb("data").notNull().default({}),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("annotations_artifact_idx").on(t.artifactId, t.projectId)],
+);
+
+/* ------------------------------------------------------------------ */
+/* tags — per user, applied to projects for filtering and search       */
 /* ------------------------------------------------------------------ */
 export const tags = pgTable(
   "tags",
   {
     id: text("id").primaryKey(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
+    userId: userId(),
     name: text("name").notNull(), // stored lowercase, no '#'
   },
   (t) => [uniqueIndex("tags_user_name_idx").on(t.userId, t.name)],
-);
-
-export const itemTags = pgTable(
-  "item_tags",
-  {
-    itemId: text("item_id")
-      .notNull()
-      .references(() => items.id, { onDelete: "cascade" }),
-    tagId: text("tag_id")
-      .notNull()
-      .references(() => tags.id, { onDelete: "cascade" }),
-  },
-  (t) => [uniqueIndex("item_tags_pk").on(t.itemId, t.tagId)],
 );
 
 export const projectTags = pgTable(
@@ -315,5 +263,32 @@ export const projectTags = pgTable(
       .notNull()
       .references(() => tags.id, { onDelete: "cascade" }),
   },
-  (t) => [uniqueIndex("project_tags_pk").on(t.projectId, t.tagId)],
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.tagId] }),
+    index("project_tags_tag_idx").on(t.tagId), // "all projects tagged x"
+  ],
 );
+
+/* ------------------------------------------------------------------ */
+/* link_previews — shared cache of what a URL looks like               */
+/* ------------------------------------------------------------------ */
+/**
+ * Keyed by the cleaned-up URL (tracking params stripped, host
+ * lowercased). When anyone saves a link we already know, we skip the
+ * fetch and reuse the stored image. Holds public page metadata ONLY:
+ * screen captures and uploads never go here, because they can show
+ * private screens. Artifacts copy the text fields, so one user editing
+ * a title never changes anyone else's.
+ */
+export const linkPreviews = pgTable("link_previews", {
+  urlKey: text("url_key").primaryKey(),
+  title: text("title"),
+  description: text("description"),
+  author: text("author"),
+  platform: text("platform"),
+  /** Stored once in Blob under a content hash, shared by every saver. */
+  imageUrl: text("image_url"),
+  imageW: integer("image_w"),
+  imageH: integer("image_h"),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+});

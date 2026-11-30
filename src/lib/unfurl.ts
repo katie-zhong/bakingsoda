@@ -6,34 +6,34 @@
  * schema tolerates null metadata.
  */
 export type Unfurled = {
-  kind:
-    | "tweet" | "pin" | "video" | "article" | "paper"
-    | "figma" | "image" | "pdf" | "repo" | "other";
+  /** Matches artifacts.kind: a web page is a link, a direct pdf is a file. */
+  kind: "link" | "file";
   title: string | null;
   description: string | null;
-  authorHandle: string | null;
-  sourcePlatform: string | null;
+  author: string | null;
+  platform: string | null;
   imageUrl: string | null;
 };
 
-/** Hostname → kind/platform. Extend as new sources show up in the wild. */
-export function classify(url: URL): Pick<Unfurled, "kind" | "sourcePlatform"> {
+/** Hostname → platform (free text; drives card styling, never a migration). */
+export function classify(url: URL): Pick<Unfurled, "kind" | "platform"> {
   const h = url.hostname.replace(/^www\./, "");
-  if (h === "x.com" || h === "twitter.com") return { kind: "tweet", sourcePlatform: "twitter" };
-  if (h.endsWith("pinterest.com")) return { kind: "pin", sourcePlatform: "pinterest" };
-  if (h === "youtu.be" || h.endsWith("youtube.com")) return { kind: "video", sourcePlatform: "youtube" };
-  if (h.endsWith("figma.com")) return { kind: "figma", sourcePlatform: "figma" };
-  if (h.endsWith("arxiv.org")) return { kind: "paper", sourcePlatform: "arxiv" };
-  if (h === "github.com") return { kind: "repo", sourcePlatform: "github" };
-  if (url.pathname.endsWith(".pdf")) return { kind: "pdf", sourcePlatform: null };
-  return { kind: "article", sourcePlatform: h };
+  if (url.pathname.endsWith(".pdf")) return { kind: "file", platform: "pdf" };
+  if (h === "x.com" || h === "twitter.com") return { kind: "link", platform: "x" };
+  if (h.endsWith("pinterest.com")) return { kind: "link", platform: "pinterest" };
+  if (h === "youtu.be" || h.endsWith("youtube.com")) return { kind: "link", platform: "youtube" };
+  if (h.endsWith("substack.com")) return { kind: "link", platform: "substack" };
+  if (h.endsWith("figma.com")) return { kind: "link", platform: "figma" };
+  if (h.endsWith("arxiv.org")) return { kind: "link", platform: "arxiv" };
+  if (h === "github.com") return { kind: "link", platform: "github" };
+  return { kind: "link", platform: h };
 }
 
 export async function unfurl(rawUrl: string): Promise<Unfurled> {
   const url = new URL(rawUrl); // throws on garbage — caller handles
   const base: Unfurled = {
     ...classify(url),
-    title: null, description: null, authorHandle: null, imageUrl: null,
+    title: null, description: null, author: null, imageUrl: null,
   };
   try {
     const res = await fetch(url, {
