@@ -12,8 +12,14 @@
  */
 import { createHash } from "node:crypto";
 import { head, put } from "@vercel/blob";
-import sharp from "sharp";
 import { safeFetch } from "./url";
+
+/**
+ * sharp is a native module; load it only when an image is actually
+ * processed, so a broken install fails one save instead of every page
+ * that imports the server actions.
+ */
+const loadSharp = async () => (await import("sharp")).default;
 
 const MAX_WIDTH = 1600;
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -25,6 +31,7 @@ export const storageReady = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 /** Resize + convert, then upload under a content hash (skip if present). */
 export async function storeImage(input: Buffer, folder: "previews" | "uploads"): Promise<StoredImage> {
   if (!storageReady()) throw new Error("image storage isn't set up yet");
+  const sharp = await loadSharp();
   const { data, info } = await sharp(input, { failOn: "none" })
     .rotate() // respect phone camera orientation
     .resize({ width: MAX_WIDTH, withoutEnlargement: true })
@@ -73,6 +80,7 @@ export async function fetchImage(src: string): Promise<Buffer | null> {
 /** Width and height of a remote image without storing it (fallback path). */
 export async function measure(buf: Buffer): Promise<{ w: number; h: number } | null> {
   try {
+    const sharp = await loadSharp();
     const m = await sharp(buf).metadata();
     return m.width && m.height ? { w: m.width, h: m.height } : null;
   } catch {

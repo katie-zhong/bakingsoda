@@ -11,6 +11,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { canCaptureScreen, captureScreenFrame, shrinkForUpload, useIsClient } from "@/lib/browser-media";
 import { saveLink, saveNote, saveUpload, type ActionResult } from "./actions";
 
+/** A server action can also throw (crash, network); turn that into a result. */
+const safely = (p: Promise<ActionResult>): Promise<ActionResult> =>
+  p.catch(() => ({ ok: false, error: "that didn't save. try again?" }));
+
 type Props = {
   projectId?: string;
   stage?: "inspiration" | "process" | "output";
@@ -47,7 +51,7 @@ export function CaptureBar({ projectId, stage, global, placeholder }: Props) {
     async (url: string) => {
       setBusy("reading the page…");
       setMessage(null);
-      const r = await saveLink({ url, projectId, stage });
+      const r = await safely(saveLink({ url, projectId, stage }));
       if (r.ok && input.current) input.current.value = "";
       done(r, "saved.");
     },
@@ -59,12 +63,12 @@ export function CaptureBar({ projectId, stage, global, placeholder }: Props) {
       setBusy(source === "screen_capture" ? "saving the capture…" : "uploading…");
       setMessage(null);
       const form = new FormData();
-      const shrunk = await shrinkForUpload(file);
+      const shrunk = await shrinkForUpload(file).catch(() => file);
       form.set("file", new File([shrunk], name, { type: shrunk.type || file.type }));
       form.set("source", source);
       if (projectId) form.set("projectId", projectId);
       if (stage) form.set("stage", stage);
-      done(await saveUpload(form), "saved.");
+      done(await safely(saveUpload(form)), "saved.");
     },
     [projectId, stage, done],
   );
@@ -218,7 +222,7 @@ export function CaptureBar({ projectId, stage, global, placeholder }: Props) {
             const form = e.currentTarget;
             const text = String(new FormData(form).get("text") ?? "");
             setBusy("saving…");
-            const r = await saveNote({ text, projectId, stage });
+            const r = await safely(saveNote({ text, projectId, stage }));
             if (r.ok) {
               form.reset();
               setNoteOpen(false);
