@@ -1,6 +1,5 @@
 /**
- * Sign out, then back to the landing page. Lives next to the board until
- * the app has shared chrome to put it in.
+ * Sign out, then back to the landing page. Lives in the app sidebar.
  */
 "use client";
 
@@ -16,7 +15,7 @@ export function SignOutButton() {
         router.replace("/");
         router.refresh();
       }}
-      className="rounded-full border border-bor bg-white px-4 py-1.5 text-sm text-ink"
+      className="shrink-0 rounded-full border border-bor bg-white px-3 py-1 text-xs text-ink hover:border-ink"
     >
       sign out
     </button>

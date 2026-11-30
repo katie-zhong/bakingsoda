@@ -6,6 +6,7 @@
  *
  * Public on purpose:
  *   /        landing
+ *   /demo    the clickable prototype, no account needed
  *   /u       public profiles
  *   /embed   the iframe target for portfolio embeds
  *   /s       unlisted share links
@@ -17,7 +18,7 @@ import { auth } from "@/lib/auth/server";
 
 export default auth.middleware({
   loginUrl: "/auth/sign-in",
-  publicRoutes: ["/", "/u", "/embed", "/s"],
+  publicRoutes: ["/", "/demo", "/u", "/embed", "/s"],
 });
 
 export const config = {

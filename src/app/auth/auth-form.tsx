@@ -115,6 +115,12 @@ export function AuthForm({ mode }: { mode: Mode }) {
             {isSignUp ? "sign in" : "sign up"}
           </Link>
         </p>
+        <p className="mt-3 border-t border-bor pt-4 text-center text-sm text-mut">
+          just looking?{" "}
+          <Link href="/demo" className="font-medium text-ink underline underline-offset-2">
+            try the demo version
+          </Link>
+        </p>
       </form>
     </main>
   );

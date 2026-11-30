@@ -30,22 +30,31 @@ src/
     index.ts         ← database client (Neon over HTTP, serverless-safe)
   proxy.ts           ← every page private unless listed public (ADR-0005)
   lib/
-    auth/            ← Neon Auth: server.ts (session, handler), client.ts
-    unfurl.ts        ← paste a URL, get title/description/image/kind
-    id.ts            ← nanoid helper — every table uses text ids
+    auth/            ← Neon Auth: server.ts, client.ts, session.ts (who's signed in)
+    data.ts          ← private reads, always scoped to one user
+    unfurl.ts        ← paste a URL → title/summary/image (oEmbed, then preview tags)
+    url.ts           ← urlKey (shared preview cache key) + safeFetch (no private addresses)
+    media.ts         ← shrink to WebP, store once by content hash (Vercel Blob)
+    browser-media.ts ← browser side: shrink before upload, "capture what i see"
+    id.ts            ← nanoid helper
+  components/
+    display/         ← display-only pieces shared with public pages:
+                       artifact card, annotation layer, text surface, labels
   app/
-    page.tsx                 ← marketing landing (public)
-    (app)/                   ← signed-in surfaces, share app chrome
-      board/page.tsx         ← the masonry board ("the counter" + filters)
-      projects/[slug]/page.tsx ← recipe view (ingredients, timeline, artifacts)
-    u/[handle]/page.tsx      ← public profile (spotlights + embed snippet)
-    embed/[handle]/page.tsx  ← the iframe target. read-heavy, edge-cached.
-    auth/                    ← sign-in / sign-up pages
-    api/
-      auth/[...path]/        ← forwards to Neon Auth, same-origin cookies
-      unfurl/route.ts        ← POST url → unfurled metadata
-docs/
-  decisions/         ← ADRs: why the stack, model, embed, capture pipeline
+    page.tsx                 ← landing (public)
+    demo/                    ← the clickable prototype, no account (public)
+    auth/                    ← sign-in / sign-up
+    (app)/                   ← signed-in surfaces, share the sidebar chrome
+      actions.ts             ← EVERY write: capture, projects, tags, annotations
+      capture-bar.tsx        ← paste a link / image / file, capture screen, note
+      board/                 ← the counter: everything saved, masonry
+      projects/              ← list (tag filter) and [slug] = three stages
+      a/[id]/                ← one artifact up close: pen, stickies, comments
+    s/[token]/               ← share page: one project, read-only (public)
+    u/[handle]/, embed/      ← public profile + embed (still stubs)
+    api/auth/[...path]/      ← forwards to Neon Auth, same-origin cookies
+scripts/migrate.mjs          ← npm run db:migrate (Neon HTTP driver)
+docs/decisions/              ← ADRs
 ```
 
 Route groups: `(app)` wraps authenticated pages in shared chrome
@@ -56,11 +65,18 @@ component defaulted the wrong way.
 
 ## request flows worth knowing
 
-**Capture ("paste anything"):** client POSTs a URL to `/api/unfurl` →
-server fetches the page, reads oEmbed/OpenGraph tags, classifies `kind`
-(tweet / pin / paper / repo / …) → inserts an `artifacts` row → board
-revalidates (being reworked into artifacts + link_previews). Unfurling runs inline for now; the queue seam is documented
-in ADR-0004.
+**Capture ("paste anything"):** the capture bar calls the `saveLink`
+server action → it cleans the URL into a `urlKey` and checks
+`link_previews` → on a miss, unfurls (oEmbed, then preview tags),
+downloads the preview image, shrinks it and stores it once by content
+hash → copies the text into a new `artifacts` row (plus a
+`project_artifacts` row when pasted into a stage). Images, files and
+screen captures go through `saveUpload` and never touch the shared
+cache. Unfurling runs inline; the queue seam is in ADR-0004.
+
+**Share:** `/s/<token>` looks a project up by its unguessable token,
+404s if it's private, and draws only annotations scoped to that
+project, using the same display components as the editor.
 
 **Embed:** a portfolio site includes our script tag → the script
 injects an iframe pointing at `/embed/[handle]` → that route renders

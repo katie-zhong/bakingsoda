@@ -8,8 +8,10 @@ a vehicle for her to build architecture-decision judgment.
 Conventions:
 - Comment for a reader: every module opens with a "why this exists"
   block. Match the existing voice (lowercase product copy, plain verbs).
-- Private by default; public surfaces (u/, embed/) query public rows
-  only and share no components with the private app.
+- Private by default; public surfaces (s/, u/, embed/) query public
+  rows only. They may share display-only components with the private
+  app (src/components/display/: props in, markup out, never fetch or
+  write) and nothing else.
 - Design contract is the Figma file "bakingsoda — mockups". Neutral
   gray canvas, white cards, off-black ink, ONE soda-orange accent;
   all other color enters as data. Radius: containers 14–16, interactive
