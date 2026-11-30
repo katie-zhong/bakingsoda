@@ -101,6 +101,7 @@ export async function unfurl(rawUrl: string): Promise<Unfurled> {
       signal: AbortSignal.timeout(5000),
       headers: { "user-agent": UA, accept: "text/html" },
     });
+    if (!res.ok) console.warn("[page fetch refused]", url.hostname, res.status);
     if (res.ok && (res.headers.get("content-type") ?? "").includes("html")) {
       // Preview tags live in <head>; never read more than the first 512 KB.
       const html = (await res.text()).slice(0, 512_000);
@@ -113,8 +114,9 @@ export async function unfurl(rawUrl: string): Promise<Unfurled> {
       const site = meta(html, "og:site_name");
       if (site && out.platform === url.hostname.replace(/^www\./, "")) out.platform = site.toLowerCase();
     }
-  } catch {
+  } catch (e) {
     // blocked, slow or not html: keep what oEmbed gave us
+    console.warn("[page fetch failed]", url.hostname, e instanceof Error ? e.message : e);
   }
   return out;
 }

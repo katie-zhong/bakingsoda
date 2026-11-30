@@ -29,10 +29,10 @@ const StageSchema = z.enum(["inspiration", "process", "output"]);
 type Placement = { projectId?: string; stage?: z.infer<typeof StageSchema> };
 
 export type ActionResult = { ok: true; id?: string } | { ok: false; error: string };
-const fail = (e: unknown): ActionResult => ({
-  ok: false,
-  error: e instanceof Error ? e.message : "something went wrong. try again?",
-});
+const fail = (e: unknown): ActionResult => {
+  console.error("[action failed]", e); // visible in Vercel runtime logs
+  return { ok: false, error: e instanceof Error ? e.message : "something went wrong. try again?" };
+};
 
 /* ------------------------------------------------------------------ */
 /* ownership helpers                                                   */
@@ -91,6 +91,7 @@ export async function saveLink(input: { url: string } & Placement): Promise<Acti
         // A private address is refused outright; anything else (DNS, the
         // site being down) still saves the bare link — a card from text.
         if (/isn't public|not a web link|logins/.test(e.message)) throw e;
+        console.warn("[unfurl failed]", raw, e.message);
         return { ...classify(new URL(raw)), title: null, description: null, author: null, imageUrl: null };
       });
       kind = u.kind;
@@ -98,7 +99,10 @@ export async function saveLink(input: { url: string } & Placement): Promise<Acti
       if (u.imageUrl) {
         const buf = await fetchImage(u.imageUrl);
         if (buf && storageReady()) {
-          image = await storeImage(buf, "previews").catch(() => null);
+          image = await storeImage(buf, "previews").catch((e) => {
+            console.error("[preview image not stored]", u.imageUrl, e);
+            return null;
+          });
         } else if (buf) {
           // no storage yet: point at the site's own image
           const size = await measure(buf);

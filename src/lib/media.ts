@@ -68,11 +68,15 @@ export async function storeFile(input: Buffer, name: string, contentType: string
 export async function fetchImage(src: string): Promise<Buffer | null> {
   try {
     const res = await safeFetch(src, { signal: AbortSignal.timeout(6000) });
-    if (!res.ok || !(res.headers.get("content-type") ?? "").startsWith("image/")) return null;
+    if (!res.ok || !(res.headers.get("content-type") ?? "").startsWith("image/")) {
+      console.warn("[preview image skipped]", src, res.status, res.headers.get("content-type"));
+      return null;
+    }
     if (Number(res.headers.get("content-length") ?? 0) > MAX_BYTES) return null;
     const buf = Buffer.from(await res.arrayBuffer());
     return buf.length > MAX_BYTES ? null : buf;
-  } catch {
+  } catch (e) {
+    console.warn("[preview image fetch failed]", src, e instanceof Error ? e.message : e);
     return null;
   }
 }
