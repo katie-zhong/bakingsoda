@@ -1,0 +1,1107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>bakingsoda — new project flow</title>
+<!--
+  why this exists: a click-through mockup of starting a project, end to end —
+    inspo   → pick what it's made from (on the counter, or in the new sheet)
+    process → the recipe page while it's cooking (log moments, keep ingredients)
+    output  → paste where it lives, call it done, decide what goes public
+  static, no server, no data. the dark bar bottom-right is mockup chrome,
+  not product — it jumps between phases and fakes the passage of time.
+-->
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root{
+    --paper:#f4f4f6; --ink:#181819; --mut:#525259; --fnt:#93939c; --bor:#e4e4e8;
+    --white:#ffffff; --accent:#ff4d0f; --accent-soft:#ffe6dc;
+    /* status + project swatches are data, not palette */
+    --teal:#2aa19a; --lime:#84cc16; --amb:#f5a623;
+    --shadow:0 6px 20px rgba(20,20,26,0.06);
+  }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--paper); color:var(--ink); font-family:'Inter',sans-serif; font-size:14px; -webkit-font-smoothing:antialiased; }
+  .syne{ font-family:'Syne',sans-serif; }
+  .mono{ font-family:'JetBrains Mono',monospace; }
+  button{ font-family:inherit; cursor:pointer; border:none; background:none; color:inherit; font-size:inherit; padding:0; }
+  input, textarea{ font-family:inherit; color:var(--ink); }
+  a{ text-decoration:none; color:inherit; cursor:pointer; }
+
+  /* ---------- shell (same as bakingsoda-demo.html) ---------- */
+  .app{ display:flex; min-height:100vh; }
+  .sidebar{ width:230px; flex-shrink:0; background:rgba(255,255,255,0.65); backdrop-filter:blur(20px); border-right:1px solid var(--bor); padding:26px 18px; display:flex; flex-direction:column; gap:22px; position:sticky; top:0; height:100vh; }
+  .brand{ display:flex; align-items:center; gap:5px; font-size:19px; font-weight:800; letter-spacing:-0.5px; }
+  .brand .dot{ width:6px; height:6px; border-radius:50%; background:var(--accent); }
+  .navgroup{ display:flex; flex-direction:column; gap:2px; }
+  .navlabel{ font-size:10.5px; color:var(--fnt); letter-spacing:1.2px; text-transform:uppercase; padding:0 10px 6px; }
+  .navrow{ display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:8px; font-weight:500; cursor:pointer; }
+  .navrow:hover{ background:rgba(24,24,25,0.04); }
+  .navrow.active{ background:rgba(24,24,25,0.06); font-weight:600; }
+  .navrow .count{ margin-left:auto; color:var(--fnt); font-size:12px; font-weight:400; }
+  .navrow .swatch{ width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .navrow small{ margin-left:auto; color:var(--fnt); font-weight:400; font-size:11px; white-space:nowrap; }
+  .navrow.new{ color:var(--fnt); }
+  .navrow.new.active{ color:var(--ink); }
+  .navrow.fresh{ animation:fresh 1.4s ease; }
+  @keyframes fresh{ 0%{ background:var(--accent-soft);} 100%{ background:transparent;} }
+  .sidebar .spacer{ flex:1; }
+  .profile-row{ display:flex; align-items:center; gap:8px; padding:7px 10px; }
+  .avatar{ width:18px; height:18px; border-radius:50%; background:linear-gradient(135deg,#8bc0b7,#3d6a63); flex-shrink:0; }
+  .pubpage{ padding:0 10px; font-size:12px; font-weight:500; color:var(--accent); }
+
+  main{ flex:1; min-width:0; position:relative; overflow-x:clip; padding-bottom:110px; }
+  .ambient{ position:absolute; border-radius:50%; filter:blur(90px); z-index:0; pointer-events:none; }
+  .view{ display:none; position:relative; z-index:1; }
+  .view.active{ display:block; }
+
+  /* ---------- shared bits ---------- */
+  .breadcrumb{ font-size:13px; color:var(--fnt); font-weight:500; margin-bottom:22px; display:inline-block; }
+  .breadcrumb:hover{ color:var(--ink); }
+  .panel{ background:var(--white); border:1px solid var(--bor); border-radius:14px; box-shadow:var(--shadow); }
+  .sectitle{ font-weight:600; font-size:14px; }
+  .sub{ color:var(--fnt); font-size:12px; line-height:1.5; }
+  .pill{ display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; border:1px solid var(--bor); background:var(--white); font-size:12px; font-weight:500; }
+  .pill.ghost{ color:var(--fnt); }
+  .pill:hover{ border-color:#c8c8ce; }
+  .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:11px 20px; border-radius:999px; font-weight:600; font-size:13px; transition:.15s; }
+  .btn.primary{ background:var(--accent); color:#fff; }
+  .btn.primary:hover{ filter:brightness(0.95); }
+  .btn.primary:disabled{ background:#d8d8dc; cursor:default; filter:none; }
+  .btn.ink{ background:var(--ink); color:#fff; }
+  .btn.quiet{ border:1px solid var(--bor); background:var(--white); color:var(--ink); }
+  .btn.quiet:hover{ border-color:#c8c8ce; }
+  .softbtn{ padding:6px 12px; border-radius:999px; background:var(--accent-soft); color:var(--accent); font-size:11.5px; font-weight:600; white-space:nowrap; }
+  .rejbtn{ padding:6px 8px; color:var(--fnt); font-size:12px; }
+  .rejbtn:hover{ color:var(--ink); }
+  .projchip{ display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:999px; background:rgba(24,24,25,0.045); font-size:11px; font-weight:500; color:var(--mut); white-space:nowrap; }
+  .projchip .swatch{ width:6px; height:6px; border-radius:50%; }
+  .ghostchip{ padding:5px 10px; border-radius:999px; border:1px solid var(--bor); font-size:11px; font-weight:500; color:var(--fnt); white-space:nowrap; }
+  .swatch{ display:inline-block; border-radius:50%; }
+  .swatchdot{ width:18px; height:18px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px var(--bor); margin-left:-7px; display:inline-block; flex-shrink:0; }
+  .swatchdot:first-child{ margin-left:0; }
+  .field{ width:100%; border:1px solid var(--bor); background:var(--white); border-radius:999px; padding:11px 16px; font-size:13px; outline:none; transition:.15s; }
+  .field:focus{ border-color:#c8c8ce; box-shadow:0 0 0 3px rgba(24,24,25,0.04); }
+  .field::placeholder{ color:var(--fnt); }
+
+  /* item art — every color here is the item's own data */
+  .art{ border-radius:10px; position:relative; overflow:hidden; }
+  .art-riso{ background:#f2e8d2; }
+  .art-riso::before{ content:''; position:absolute; left:14%; top:18%; width:44%; height:62%; background:#ff5c8a; mix-blend-mode:multiply; }
+  .art-riso::after{ content:''; position:absolute; right:13%; top:28%; width:44%; height:54%; background:radial-gradient(circle,#2b67d1 42%,transparent 46%) 0 0/5px 5px; mix-blend-mode:multiply; }
+  .art-receipt{ background:#e4e1da; }
+  .art-receipt::before{ content:''; position:absolute; left:50%; transform:translateX(-50%) rotate(-2deg); top:12%; height:100%; width:40%; background:#fbfaf6; box-shadow:0 2px 8px rgba(0,0,0,0.08); }
+  .art-receipt::after{ content:''; position:absolute; left:50%; transform:translateX(-50%) rotate(-2deg); top:22%; height:70%; width:28%;
+    background:repeating-linear-gradient(#2a2a2c 0 2px, transparent 2px 9px); -webkit-mask:linear-gradient(90deg,#000 70%,transparent 70%) 0 0/100% 9px, linear-gradient(#000,#000); opacity:.55; }
+  .art-dark{ background:linear-gradient(160deg,#242730,#111216); }
+  .art-dark::after{ content:'▶'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,0.85); font-size:18px; }
+  .art-print{ background:#ece9e2; }
+  .art-print::before{ content:''; position:absolute; left:50%; top:0; transform:translateX(-50%); width:34%; height:100%; background:#fbfaf6; box-shadow:0 4px 14px rgba(0,0,0,0.08); }
+  .art-print::after{ content:''; position:absolute; left:50%; top:16%; transform:translateX(-50%); width:22%; height:46%;
+    background:linear-gradient(#ff5c8a,#ff5c8a) 0 0/70% 30% no-repeat, radial-gradient(circle,#2b67d1 42%,transparent 46%) 100% 60%/5px 5px; mix-blend-mode:multiply; opacity:.9; }
+
+  /* ---------- the counter (board) ---------- */
+  #view-counter{ padding:34px 40px 60px; }
+  .topbar{ display:flex; gap:12px; align-items:center; margin-bottom:18px; }
+  .searchbar{ flex:1; display:flex; align-items:center; gap:10px; padding:11px 8px 11px 18px; background:rgba(255,255,255,0.7); backdrop-filter:blur(20px); border:1px solid var(--bor); border-radius:999px; }
+  .searchbar input{ border:none; background:none; outline:none; flex:1; font-size:13px; }
+  .searchbar input::placeholder{ color:var(--mut); }
+  .kbd{ background:rgba(24,24,25,0.05); border-radius:6px; padding:4px 8px; font-size:11px; font-weight:500; color:var(--fnt); }
+  .selectbtn{ padding:11px 16px; background:var(--white); border:1px solid var(--bor); border-radius:999px; font-weight:500; font-size:13px; white-space:nowrap; }
+  .selectbtn.on{ background:var(--ink); color:#fff; border-color:var(--ink); }
+  .counter-hint{ font-size:12px; color:var(--fnt); margin:0 0 18px; min-height:18px; }
+  .masonry{ columns:3; column-gap:16px; }
+  .card{ break-inside:avoid; margin-bottom:16px; background:var(--white); border:1px solid var(--bor); border-radius:14px; padding:16px; box-shadow:var(--shadow); display:flex; flex-direction:column; gap:10px; cursor:pointer; transition:transform .15s, box-shadow .15s; position:relative; }
+  .card:hover{ transform:translateY(-2px); box-shadow:0 10px 26px rgba(20,20,26,0.09); }
+  .card .rowline{ display:flex; align-items:center; gap:8px; }
+  .card .avatar-sm{ width:20px; height:20px; border-radius:50%; flex-shrink:0; }
+  .card .who{ font-weight:600; font-size:12px; }
+  .card .src{ color:var(--fnt); font-size:11px; }
+  .card .body-text{ font-size:13.5px; line-height:1.5; }
+  .card .art{ height:150px; }
+  .card .caption{ font-size:12px; font-weight:500; }
+  .card .caption span{ color:var(--fnt); font-weight:400; }
+  .card .footer{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:2px; }
+  .card .meta-right{ margin-left:auto; color:var(--fnt); font-size:11px; }
+  .selmark{ position:absolute; top:10px; right:10px; width:22px; height:22px; border-radius:50%; border:1.5px solid #c8c8ce; background:rgba(255,255,255,0.9); display:none; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:#fff; z-index:2; }
+  .selecting .selmark{ display:flex; }
+  .card.sel{ border-color:var(--ink); box-shadow:0 0 0 1px var(--ink), var(--shadow); }
+  .card.sel .selmark{ background:var(--ink); border-color:var(--ink); }
+
+  .actionbar{ position:fixed; left:calc(50% + 115px); bottom:26px; transform:translate(-50%,120px); opacity:0; visibility:hidden; background:var(--ink); color:#fff; border-radius:999px; padding:8px 8px 8px 20px; display:flex; align-items:center; gap:14px; box-shadow:0 14px 34px rgba(0,0,0,0.25); transition:transform .25s ease, opacity .25s, visibility .25s; z-index:40; }
+  .actionbar.show{ transform:translate(-50%,0); opacity:1; visibility:visible; }
+  .actionbar .n{ font-size:13px; font-weight:500; white-space:nowrap; }
+  .actionbar .clear{ color:rgba(255,255,255,0.55); font-size:12px; }
+  .actionbar .clear:hover{ color:#fff; }
+
+  /* ---------- 1 · new project sheet (inspo) ---------- */
+  #view-new{ padding:34px 48px 60px; }
+  .new-grid{ display:grid; grid-template-columns:minmax(0,1.55fr) minmax(260px,1fr); gap:26px; align-items:start; }
+  .namebox{ padding:24px 26px 20px; margin-bottom:26px; }
+  .name-input{ width:100%; border:none; outline:none; background:none; font-family:'Syne',sans-serif; font-size:38px; font-weight:800; letter-spacing:-1.2px; padding:0; }
+  .name-input::placeholder{ color:#c9c9cf; }
+  .slugline{ font-size:11.5px; color:var(--fnt); margin:6px 0 16px; }
+  .blurb-input{ width:100%; border:none; border-top:1px solid var(--bor); outline:none; background:none; padding:14px 0 0; font-size:14px; }
+  .blurb-input::placeholder{ color:var(--fnt); }
+  .madefrom-head{ display:flex; align-items:baseline; gap:10px; margin-bottom:4px; }
+  .madefrom-head .sub{ margin-left:auto; }
+  .tray{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:12px 0 14px; }
+  .tray-empty{ grid-column:1/-1; border:1.5px dashed #cfcfd5; border-radius:14px; padding:26px; text-align:center; color:var(--fnt); font-size:12.5px; }
+  .mini{ background:var(--white); border:1px solid var(--bor); border-radius:12px; box-shadow:var(--shadow); padding:10px 12px; display:flex; flex-direction:column; gap:7px; height:112px; position:relative; overflow:hidden; }
+  .mini .lbl{ font-size:10.5px; color:var(--fnt); font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mini .txt{ font-size:11.5px; line-height:1.4; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .mini .txt.b{ font-weight:600; }
+  .mini .art{ flex:1; border-radius:7px; min-height:0; }
+  .mini .x{ position:absolute; top:6px; right:6px; width:20px; height:20px; border-radius:50%; background:rgba(255,255,255,0.92); border:1px solid var(--bor); font-size:10px; color:var(--mut); display:flex; align-items:center; justify-content:center; opacity:0; transition:.15s; z-index:2; }
+  .mini:hover .x{ opacity:1; }
+  .mini.pop{ animation:pop .3s ease; }
+  @keyframes pop{ from{ transform:scale(.94); opacity:0;} to{ transform:none; opacity:1;} }
+  .pastefield{ margin-bottom:24px; }
+  .fromcounter-head{ display:flex; align-items:center; gap:10px; margin:6px 0 12px; }
+  .fromcounter-head .line{ flex:1; height:1px; background:var(--bor); }
+  .picker{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+  .pick{ cursor:pointer; transition:.15s; }
+  .pick:hover{ border-color:#c8c8ce; transform:translateY(-1px); }
+  .pick.taken{ opacity:.38; }
+  .pick .also{ position:absolute; left:8px; bottom:8px; }
+  .side{ display:flex; flex-direction:column; gap:14px; position:sticky; top:24px; }
+  .side .panel{ padding:16px 18px; }
+  .side h4{ margin:0 0 4px; font-size:13px; font-weight:600; }
+  .arrowpreview{ display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:500; margin-top:10px; flex-wrap:wrap; }
+  .arrowpreview .node{ padding:6px 11px; border-radius:999px; background:rgba(24,24,25,0.045); white-space:nowrap; }
+  .arrowpreview .node.proj{ background:var(--ink); color:#fff; }
+  .arrowpreview .node.empty{ background:none; border:1px dashed #cfcfd5; color:var(--fnt); }
+  .arrowpreview .arr{ color:var(--fnt); }
+  .choice{ display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+  .opt{ display:flex; gap:10px; align-items:flex-start; text-align:left; padding:10px 12px; border:1px solid var(--bor); border-radius:12px; transition:.15s; }
+  .opt:hover{ border-color:#c8c8ce; }
+  .opt.on{ border-color:var(--ink); box-shadow:0 0 0 1px var(--ink); }
+  .opt .swatch{ width:8px; height:8px; margin-top:5px; flex-shrink:0; }
+  .opt b{ font-size:12.5px; font-weight:600; display:block; }
+  .opt span{ font-size:11.5px; color:var(--fnt); }
+  .proposal{ display:flex; align-items:center; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .proposal .from{ font-size:11px; color:var(--fnt); flex-basis:100%; }
+  .kept{ font-size:11.5px; color:var(--mut); margin-top:10px; display:flex; align-items:center; gap:8px; }
+  .lockrow{ display:flex; gap:10px; align-items:center; margin-top:8px; }
+  .lock{ width:28px; height:28px; border-radius:50%; background:rgba(24,24,25,0.05); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .lock svg{ width:13px; height:13px; }
+
+  /* ---------- 2 · project page (process + output) ---------- */
+  #view-project{ padding:34px 56px 60px; }
+  .recipe-head{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:16px; flex-wrap:wrap; gap:16px; }
+  .recipe-title{ font-size:42px; font-weight:800; letter-spacing:-1.5px; margin:0 0 4px; }
+  .recipe-blurb{ font-size:14px; color:var(--mut); margin:0 0 12px; }
+  .status-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .statuspill{ display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; border:1px solid var(--bor); background:var(--white); font-weight:500; font-size:12px; }
+  .statuspill .swatch{ width:7px; height:7px; }
+  .datestext{ font-size:13px; color:var(--mut); }
+  .datestext.sub{ color:var(--fnt); }
+  .vistoggle{ display:flex; align-items:center; gap:10px; }
+  .switch{ width:44px; height:26px; border-radius:999px; background:#d8d8dc; position:relative; transition:.2s; flex-shrink:0; }
+  .switch .knob{ width:20px; height:20px; border-radius:50%; background:#fff; position:absolute; left:3px; top:3px; transition:.2s; box-shadow:0 1px 3px rgba(0,0,0,0.12); }
+  .switch.on{ background:var(--accent); }
+  .switch.on .knob{ left:21px; }
+  .graphstrip{ display:flex; align-items:center; gap:10px; padding:10px 14px; margin-bottom:20px; font-size:12.5px; color:var(--mut); }
+  .graphstrip b{ color:var(--ink); font-weight:600; }
+  .graphstrip .arr{ color:var(--fnt); }
+  .graphstrip .seg{ display:flex; align-items:center; gap:6px; }
+  .graphstrip .ph{ margin-left:auto; font-size:11px; color:var(--fnt); }
+  .nudge{ display:flex; align-items:center; gap:12px; padding:12px 14px 12px 18px; margin-bottom:20px; border-radius:14px; background:var(--accent-soft); font-size:13px; animation:pop .3s ease; }
+  .nudge p{ margin:0; flex:1; }
+  .nudge .softbtn{ background:#fff; }
+  .hero-media{ width:100%; height:240px; border-radius:16px; margin-bottom:22px; position:relative; overflow:hidden; box-shadow:var(--shadow); display:flex; align-items:flex-end; }
+  .hero-media .tag{ position:relative; z-index:2; margin:16px; padding:6px 12px; border-radius:999px; background:rgba(255,255,255,0.88); backdrop-filter:blur(6px); font-size:11px; font-weight:600; }
+  .hero-media.empty{ border:1.5px dashed #cfcfd5; box-shadow:none; background:transparent; align-items:center; justify-content:center; flex-direction:column; gap:4px; height:96px; }
+  .hero-media.empty b{ font-weight:500; font-size:13px; color:var(--mut); }
+  .hero-media.empty span{ font-size:11.5px; color:var(--fnt); }
+  .hero-media .art{ position:absolute; inset:0; border-radius:0; }
+  .ingredients{ padding:18px 22px; margin-bottom:26px; }
+  .ing-head{ display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+  .ing-row{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .chipval{ padding:6px 12px; border-radius:999px; border:1px solid var(--bor); background:var(--white); font-size:12px; font-weight:500; }
+  .chipval.pending{ border-style:dashed; color:var(--mut); }
+  .dotsep{ color:var(--fnt); }
+  .pendingrow{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:12px; padding-top:12px; border-top:1px solid var(--bor); }
+  .pendingrow .from{ font-size:11.5px; color:var(--fnt); margin-right:4px; }
+  .pendingrow .acts{ margin-left:auto; display:flex; gap:2px; }
+  .recipe-grid{ display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1.4fr); gap:24px; align-items:start; }
+  .insp-head{ display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+  .arrangebtn{ margin-left:auto; display:flex; align-items:center; gap:6px; padding:5px 10px; border-radius:999px; border:1px solid var(--bor); background:var(--white); font-size:11px; font-weight:500; color:var(--mut); }
+  .mini-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .seq{ display:flex; flex-direction:column; gap:10px; }
+  .seqrow{ display:grid; grid-template-columns:24px 120px 1fr; gap:12px; align-items:center; }
+  .seqrow .n{ font-size:11px; color:var(--fnt); font-weight:600; text-align:right; }
+  .seqrow .mini{ height:84px; }
+  .seqrow input{ border:none; border-bottom:1px dashed var(--bor); background:none; outline:none; font-size:12.5px; padding:6px 0; }
+  .seqrow input::placeholder{ color:var(--fnt); }
+  .addmore{ font-size:12px; color:var(--fnt); font-weight:500; margin-top:10px; display:inline-block; }
+  .addmore:hover{ color:var(--ink); }
+  .himi-card{ padding:20px 24px; }
+  .himi-head{ display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+  .himi-head .softbtn{ margin-left:auto; }
+  .himi-intro{ font-size:13px; line-height:1.6; color:var(--mut); margin:0 0 14px; white-space:pre-wrap; }
+  .himi-intro.empty{ color:var(--fnt); font-style:italic; }
+  .himi-line{ height:1px; background:var(--bor); margin-bottom:14px; }
+  .tl-item{ display:flex; gap:14px; margin-bottom:12px; align-items:baseline; }
+  .tl-item.new{ animation:pop .3s ease; }
+  .tl-item .date{ font-size:11.5px; color:var(--fnt); font-weight:500; width:44px; flex-shrink:0; }
+  .tl-item .text{ font-size:13px; line-height:1.55; }
+  .tl-item .text.auto{ color:var(--fnt); }
+  .tl-item .text a{ color:var(--accent); font-weight:500; }
+  .logbox{ display:flex; gap:8px; align-items:center; margin-top:6px; }
+  .logbox .field{ padding:9px 14px; font-size:12.5px; }
+  .logbox .date{ font-size:11.5px; color:var(--fnt); font-weight:500; width:44px; flex-shrink:0; }
+  .ow-head{ display:flex; align-items:baseline; gap:10px; margin:32px 0 14px; }
+  .ow-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+  .ow-card{ padding:14px 16px; display:flex; flex-direction:column; gap:6px; }
+  .ow-card.new{ animation:pop .3s ease; }
+  .ow-card .head{ display:flex; align-items:center; gap:6px; }
+  .ow-card .head b{ font-size:12.5px; font-weight:600; }
+  .ow-card .head .src{ font-size:10.5px; color:var(--fnt); }
+  .ow-card .head .kind{ margin-left:auto; font-size:10px; color:var(--fnt); }
+  .ow-card p{ margin:0; font-size:11.5px; color:var(--mut); line-height:1.5; }
+  .ow-card .url{ font-size:10.5px; color:var(--fnt); }
+  .ow-card.loading p, .ow-card.loading b{ color:var(--fnt); }
+  .ow-paste{ border:1.5px dashed #cfcfd5; border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:10px; justify-content:center; }
+  .ow-paste input{ border:none; outline:none; background:none; font-size:13px; padding:0; }
+  .ow-paste input::placeholder{ color:var(--mut); }
+  .ow-paste .tries{ display:flex; gap:6px; flex-wrap:wrap; }
+  .ow-paste .tries button{ font-size:10.5px; color:var(--fnt); padding:4px 8px; border-radius:999px; background:rgba(24,24,25,0.04); }
+  .ow-paste .tries button:hover{ color:var(--ink); }
+
+  /* ---------- ship sheet ---------- */
+  .scrim{ position:fixed; inset:0; background:rgba(24,24,25,0.28); backdrop-filter:blur(3px); display:none; align-items:flex-start; justify-content:center; z-index:60; overflow-y:auto; padding:48px 16px; }
+  .scrim.show{ display:flex; }
+  .sheet{ width:min(620px,100%); background:var(--white); border-radius:16px; box-shadow:0 24px 60px rgba(0,0,0,0.18); padding:26px 28px 22px; animation:pop .25s ease; }
+  .sheet h2{ font-family:'Syne',sans-serif; font-size:26px; font-weight:800; letter-spacing:-0.8px; margin:0 0 4px; }
+  .sheet .lede{ font-size:13px; color:var(--mut); margin:0 0 20px; }
+  .sheet section{ padding:16px 0; border-top:1px solid var(--bor); }
+  .sheet section h5{ margin:0 0 10px; font-size:12.5px; font-weight:600; display:flex; align-items:baseline; gap:8px; }
+  .sheet section h5 .sub{ font-weight:400; font-size:11.5px; }
+  .seg2{ display:flex; gap:8px; flex-wrap:wrap; }
+  .covers{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .cover{ border:1px solid var(--bor); border-radius:12px; padding:6px; text-align:left; transition:.15s; }
+  .cover:hover{ border-color:#c8c8ce; }
+  .cover.on{ border-color:var(--ink); box-shadow:0 0 0 1px var(--ink); }
+  .cover .art, .cover .demo{ height:64px; border-radius:8px; }
+  .cover .demo{ background:#f0f0f2; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:600; color:var(--mut); }
+  .cover span{ display:block; font-size:11px; color:var(--mut); padding:6px 2px 2px; }
+  .draftarea{ width:100%; min-height:92px; border:1px solid var(--bor); border-radius:14px; padding:12px 14px; font-size:13px; line-height:1.6; resize:vertical; outline:none; }
+  .draftarea:focus{ border-color:#c8c8ce; }
+  .draftnote{ font-size:11px; color:var(--fnt); margin-top:6px; }
+  .visrow{ display:flex; align-items:center; gap:12px; }
+  .visrow .what{ flex:1; font-size:12.5px; }
+  .visrow .what .sub{ display:block; }
+  .pubdetail{ margin-top:14px; display:none; }
+  .pubdetail.show{ display:block; animation:pop .25s ease; }
+  .checkrow{ display:flex; align-items:center; gap:10px; padding:7px 0; font-size:12.5px; cursor:pointer; }
+  .checkrow .box{ width:16px; height:16px; border-radius:5px; border:1.5px solid #c8c8ce; display:flex; align-items:center; justify-content:center; font-size:10px; color:#fff; flex-shrink:0; }
+  .checkrow.on .box{ background:var(--ink); border-color:var(--ink); }
+  .checkrow .meta{ margin-left:auto; font-size:11px; color:var(--fnt); }
+  .insplist{ border:1px solid var(--bor); border-radius:12px; padding:4px 12px; margin:8px 0 12px; }
+  .insplist .checkrow + .checkrow{ border-top:1px solid var(--bor); }
+  .sheet .foot{ display:flex; justify-content:flex-end; align-items:center; gap:10px; padding-top:16px; border-top:1px solid var(--bor); }
+  .sheet .foot .sub{ margin-right:auto; }
+
+  /* ---------- done ---------- */
+  #view-done{ padding:48px 56px 60px; }
+  .done-head h1{ font-size:36px; font-weight:800; letter-spacing:-1.2px; margin:0 0 6px; }
+  .done-head p{ margin:0 0 30px; color:var(--mut); font-size:13.5px; }
+  .graph{ position:relative; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr); gap:70px; align-items:center; margin-bottom:34px; }
+  .graph svg{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; overflow:visible; }
+  .graph .col{ display:flex; flex-direction:column; gap:10px; position:relative; z-index:1; }
+  .graph .colhead{ font-size:10.5px; color:var(--fnt); letter-spacing:1.2px; text-transform:uppercase; margin-bottom:2px; }
+  .gnode{ background:var(--white); border:1px solid var(--bor); border-radius:12px; box-shadow:var(--shadow); padding:10px 12px; display:flex; gap:10px; align-items:center; font-size:12px; }
+  .gnode .art{ width:34px; height:34px; border-radius:7px; flex-shrink:0; }
+  .gnode .ic{ width:34px; height:34px; border-radius:7px; background:rgba(24,24,25,0.05); flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:11px; color:var(--mut); font-weight:600; }
+  .gnode .t{ font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .gnode .s{ font-size:10.5px; color:var(--fnt); }
+  .gnode > div{ min-width:0; }
+  .gproj{ background:var(--white); border:1px solid var(--bor); border-radius:16px; box-shadow:0 12px 30px rgba(20,20,26,0.10); overflow:hidden; }
+  .gproj .art{ height:130px; border-radius:0; }
+  .gproj .body{ padding:16px 18px; }
+  .gproj .name{ font-family:'Syne',sans-serif; font-size:22px; font-weight:700; letter-spacing:-0.5px; margin-bottom:6px; }
+  .gproj p{ margin:0 0 10px; font-size:12.5px; color:var(--mut); line-height:1.5; }
+  .done-actions{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .done-actions .publink{ margin-left:8px; font-size:12.5px; font-weight:500; color:var(--accent); }
+
+  /* ---------- toast ---------- */
+  .toast{ position:fixed; top:22px; left:calc(50% + 115px); transform:translate(-50%,-20px); background:var(--ink); color:#fff; padding:10px 18px; border-radius:999px; font-size:12.5px; font-weight:500; opacity:0; pointer-events:none; transition:.25s; z-index:80; box-shadow:0 10px 26px rgba(0,0,0,0.2); }
+  .toast.show{ opacity:1; transform:translate(-50%,0); }
+
+  /* ---------- mockup chrome (not product) ---------- */
+  .mocknav{ position:fixed; right:18px; bottom:18px; z-index:70; width:300px; background:#232326; color:#eaeaee; border-radius:14px; padding:12px 12px 10px; box-shadow:0 14px 34px rgba(0,0,0,0.28); font-size:12px; }
+  .mocknav .top{ display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .mocknav .lab{ font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:1px; color:#8d8d96; text-transform:uppercase; }
+  .mocknav .reset{ margin-left:auto; color:#8d8d96; font-size:11px; }
+  .mocknav .reset:hover{ color:#fff; }
+  .mocknav .phases{ display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin-bottom:8px; }
+  .mocknav .phases button{ padding:7px 6px; border-radius:999px; background:rgba(255,255,255,0.06); color:#b5b5bd; font-size:11.5px; font-weight:500; }
+  .mocknav .phases button.on{ background:#fff; color:var(--ink); font-weight:600; }
+  .mocknav .hint{ color:#b5b5bd; line-height:1.45; font-size:11.5px; }
+  .mocknav .skip{ margin-top:8px; width:100%; padding:7px; border-radius:999px; border:1px dashed #55555c; color:#eaeaee; font-size:11.5px; }
+  .mocknav .skip:hover{ border-color:#8d8d96; }
+  .mocknav .skip[hidden]{ display:none; }
+  .mocknav.min .phases, .mocknav.min .hint, .mocknav.min .skip{ display:none; }
+  .mocknav.min{ width:auto; }
+  .mocknav.min .top{ margin:0; }
+
+  @media (max-width:1100px){
+    .new-grid{ grid-template-columns:1fr; }
+    .side{ position:static; }
+    .recipe-grid{ grid-template-columns:1fr; }
+    .graph{ grid-template-columns:1fr; gap:24px; }
+    .graph svg{ display:none; }
+  }
+  @media (max-width:860px){
+    .sidebar{ display:none; }
+    .actionbar, .toast{ left:50%; }
+    #view-counter, #view-new, #view-project, #view-done{ padding:24px 16px 60px; }
+    .masonry{ columns:1; }
+    .tray{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .picker{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .ow-grid{ grid-template-columns:1fr; }
+    .covers{ grid-template-columns:1fr 1fr; }
+    .mocknav{ left:16px; right:16px; width:auto; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">bakingsoda<span class="dot"></span></div>
+    <div class="navgroup">
+      <div class="navrow" data-nav="counter" onclick="go('counter')">the counter <span class="count" id="counterCount">8</span></div>
+      <div class="navrow" onclick="go('counter')">everything <span class="count">48</span></div>
+    </div>
+    <div class="navgroup" id="projNav">
+      <div class="navlabel">projects</div>
+      <div class="navrow" onclick="toast('only the new project is wired up in this mockup')"><span class="swatch" style="background:var(--teal)"></span> uncorked <small>in the oven</small></div>
+      <div class="navrow" onclick="toast('only the new project is wired up in this mockup')"><span class="swatch" style="background:var(--lime)"></span> mixtrail <small>fully baked</small></div>
+      <div class="navrow" onclick="toast('only the new project is wired up in this mockup')"><span class="swatch" style="background:var(--amb)"></span> portfolio v3 <small>fermenting</small></div>
+      <div id="newProjRow"></div>
+      <div class="navrow new" data-nav="new" onclick="startNew([])">+ new project</div>
+    </div>
+    <div class="spacer"></div>
+    <div class="profile-row"><span class="avatar"></span> katie</div>
+    <a class="pubpage" onclick="toast('public page is out of scope for this mockup')">your public page →</a>
+  </aside>
+
+  <main>
+    <div class="ambient" style="width:520px;height:520px;left:-160px;top:-140px;background:rgba(255,77,15,0.07);"></div>
+    <div class="ambient" style="width:600px;height:600px;right:-200px;bottom:0;background:rgba(42,161,154,0.06);"></div>
+
+    <!-- the counter: entry point #1 — select cards, start a project from them -->
+    <section id="view-counter" class="view">
+      <div class="topbar">
+        <div class="searchbar">
+          <input placeholder="paste anything — a tweet, a pin, a repo, a pdf" onkeydown="if(event.key==='Enter'){ this.value=''; toast('saved to the counter'); }">
+          <span class="kbd">⌘V</span>
+        </div>
+        <button class="selectbtn" id="selectBtn" onclick="toggleSelecting()">select</button>
+      </div>
+      <p class="counter-hint" id="counterHint"></p>
+      <div class="masonry" id="masonry"></div>
+    </section>
+
+    <!-- 1 · inspo: the new-project sheet -->
+    <section id="view-new" class="view">
+      <a class="breadcrumb" onclick="go('counter')">← the counter</a>
+      <div class="new-grid">
+        <div>
+          <div class="panel namebox">
+            <input id="nameInput" class="name-input" placeholder="untitled" autocomplete="off" oninput="onName()">
+            <div class="slugline mono" id="slugLine">/projects/…</div>
+            <input id="blurbInput" class="blurb-input" placeholder="what is it?" autocomplete="off" oninput="S.blurb=this.value">
+          </div>
+
+          <div class="madefrom-head">
+            <span class="sectitle">made from</span>
+            <span class="sub" id="madeFromCount"></span>
+          </div>
+          <div class="tray" id="tray"></div>
+          <input class="field pastefield" placeholder="or paste a link" onkeydown="if(event.key==='Enter')pasteInspo(this)">
+
+          <div class="fromcounter-head"><span class="sub">from the counter</span><span class="line"></span></div>
+          <div class="picker" id="picker"></div>
+        </div>
+
+        <div class="side">
+          <div class="panel">
+            <h4>so far</h4>
+            <div class="arrowpreview" id="arrowPreview"></div>
+          </div>
+          <div class="panel" id="paletteProposal"></div>
+          <div class="panel">
+            <h4>start it as</h4>
+            <div class="choice">
+              <button class="opt on" data-status="fermenting" onclick="pickStartStatus(this)"><span class="swatch" style="background:var(--amb)"></span><div><b>fermenting</b><span>just collecting</span></div></button>
+              <button class="opt" data-status="in_the_oven" onclick="pickStartStatus(this)"><span class="swatch" style="background:var(--accent)"></span><div><b>in the oven</b><span>building it now</span></div></button>
+            </div>
+          </div>
+          <div class="panel">
+            <h4>who sees it</h4>
+            <div class="lockrow">
+              <span class="lock"><svg viewBox="0 0 16 16" fill="none" stroke="#525259" stroke-width="1.6"><rect x="3" y="7" width="10" height="7" rx="2"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2"/></svg></span>
+              <span class="sub" style="color:var(--mut)">just you, for now</span>
+            </div>
+          </div>
+          <button class="btn primary" id="startBtn" onclick="createProject()">start it</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2 + 3 · process & output: the project page, which is where the work lives -->
+    <section id="view-project" class="view"></section>
+
+    <!-- after the ship sheet -->
+    <section id="view-done" class="view"></section>
+  </main>
+</div>
+
+<div class="actionbar" id="actionbar">
+  <span class="n" id="selCount">0 selected</span>
+  <button class="clear" onclick="clearSel()">clear</button>
+  <button class="btn primary" style="padding:9px 16px;" onclick="startNew([...S.sel])">start a project from these →</button>
+</div>
+
+<div class="scrim" id="scrim" onclick="if(event.target===this)closeShip()">
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="mocknav" id="mocknav">
+  <div class="top"><span class="lab">mockup · walk the flow</span><button class="reset" onclick="resetAll()">reset</button><button class="reset" style="margin-left:6px" onclick="this.closest('.mocknav').classList.toggle('min')">–</button></div>
+  <div class="phases">
+    <button data-phase="inspo" onclick="jump('inspo')">1 inspo</button>
+    <button data-phase="process" onclick="jump('process')">2 process</button>
+    <button data-phase="output" onclick="jump('output')">3 output</button>
+  </div>
+  <div class="hint" id="hint"></div>
+  <button class="skip" id="skipBtn" onclick="skipAhead()" hidden>skip ahead three weeks →</button>
+</div>
+
+<script>
+/* ------------------------------------------------------------------
+   data — stands in for items / projects / artifacts rows
+   ------------------------------------------------------------------ */
+const PROJ_COLOR = { 'uncorked':'var(--teal)', 'mixtrail':'var(--lime)', 'portfolio v3':'var(--amb)' };
+const STATUS = {
+  fermenting:  { label:'fermenting',  color:'var(--amb)' },
+  in_the_oven: { label:'in the oven', color:'var(--accent)' },
+  fully_baked: { label:'fully baked', color:'var(--lime)' },
+  flat:        { label:'flat',        color:'var(--fnt)' },
+};
+const ITEMS_SEED = [
+  { id:'riso',     kind:'pin',     caption:'risograph zine spreads', src:'pinterest', art:'riso', in:['mixtrail'], age:'1w', vis:'public', palette:['#ff5c8a','#2b67d1','#f2e8d2'] },
+  { id:'kelli',    kind:'tweet',   who:'@kellianderson', av:'#e8d9cf', src:'twitter', text:'paper is a machine you can print', in:['mixtrail'], age:'2w', vis:'public' },
+  { id:'printer',  kind:'repo',    title:'node-thermal-printer', src:'github', desc:'esc/pos for node — text, barcodes, images, cut.', in:[], age:'1d', vis:'private' },
+  { id:'receipt',  kind:'pin',     caption:'thermal receipt typography', src:'pinterest', art:'receipt', in:[], age:'4d', vis:'private', palette:['#1d1d1f','#fbfaf6'] },
+  { id:'collect',  kind:'article', title:'on collecting as a creative act', src:'essay · are.na editorial', desc:'a collection is an argument made slowly — every saved thing is a vote for the work you want to make next.', in:[], age:'6h', vis:'private' },
+  { id:'sailor',   kind:'tweet',   who:'@sailorhg', av:'#dcdce0', src:'twitter', text:'hardware should feel like toys. the joy IS the interface — if it isn\'t fun to touch, nobody learns what it can do', in:['uncorked'], age:'2d', vis:'public' },
+  { id:'sketchpad',kind:'paper',   title:'Sketchpad: a man-machine graphical communication system', src:'pdf · acm digital archive', in:[], age:'3d', vis:'private' },
+  { id:'toolkit',  kind:'video',   caption:'the design engineer\'s toolkit', src:'youtube', art:'dark', in:['portfolio v3'], age:'5d', vis:'private' },
+];
+const DEMO_SELECTION = ['riso','kelli','printer','receipt'];
+const SKIP_EVENTS = [
+  { d:'2026-12-02', note:'bought a $40 thermal printer off marketplace. it smells like a fax machine' },
+  { d:'2026-12-05', note:'first print: hello world, upside down' },
+  { d:'2026-12-09', note:'faked two-color riso with dithering — a pink pass, then a blue pass', link:'figma file' },
+  { d:'2026-12-14', note:'the counter now prints itself every sunday at 9am' },
+];
+const SKIP_PROPOSALS = [
+  { from:'from node-thermal-printer (repo)', items:[{kind:'tool',value:'node'},{kind:'library',value:'node-thermal-printer'},{kind:'library',value:'esc/pos'}] },
+  { from:'from your figma file', items:[{kind:'tool',value:'figma'},{kind:'font',value:'ibm plex mono'},{kind:'font',value:'times new roman'}] },
+];
+const TRY_LINKS = ['github.com/katie/receipt-zine', 'x.com/katie/status/the-sunday-print', 'katie.studio/receipt-zine'];
+
+/* ------------------------------------------------------------------
+   state
+   ------------------------------------------------------------------ */
+let S;
+function fresh(){
+  return {
+    view:'counter', selecting:false, sel:new Set(),
+    items: ITEMS_SEED.map(i => ({...i, in:[...i.in]})),
+    // the new project (null until created)
+    picked:[], name:'', blurb:'', startStatus:'fermenting', paletteState:'pending',
+    project:null,
+  };
+}
+const TODAY = new Date('2026-11-30T12:00:00');
+
+/* ------------------------------------------------------------------
+   helpers
+   ------------------------------------------------------------------ */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const slugify = s => s.toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const fmt = d => MONTHS[d.getMonth()] + ' ' + String(d.getDate()).padStart(2,'0');
+const item = id => S.items.find(i => i.id === id);
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(window._tt); window._tt = setTimeout(()=>t.classList.remove('show'), 2000);
+}
+function artHTML(it, cls=''){ return `<div class="art art-${it.art} ${cls}"></div>`; }
+function labelOf(it){
+  if (it.kind==='tweet') return `${it.who} · ${it.src}`;
+  if (it.kind==='pin' || it.kind==='video') return `${it.caption} · ${it.src}`;
+  return it.src;
+}
+function titleOf(it){ return it.text || it.caption || it.title; }
+
+/* mini card, used in the tray, the picker, and the project's inspiration wall */
+function miniHTML(it, extra=''){
+  let body;
+  if (it.art) body = `${artHTML(it)}<span class="lbl">${esc(labelOf(it))}</span>`;
+  else if (it.kind==='tweet') body = `<span class="lbl">${esc(labelOf(it))}</span><span class="txt">${esc(it.text)}</span>`;
+  else body = `<span class="lbl">${esc(it.src)}</span><span class="txt b">${esc(it.title)}</span>`;
+  return body + extra;
+}
+
+/* ------------------------------------------------------------------
+   navigation
+   ------------------------------------------------------------------ */
+function go(view){
+  S.view = view;
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-'+view));
+  document.querySelectorAll('.navrow').forEach(n => n.classList.toggle('active', n.dataset.nav === view));
+  if (view==='counter') renderCounter();
+  if (view==='new') renderNew();
+  if (view==='project') renderProject();
+  if (view==='done') renderDone();
+  $('actionbar').classList.toggle('show', view==='counter' && S.sel.size>0);
+  renderSidebarProject(false);
+  syncMocknav();
+  window.scrollTo(0,0);
+}
+
+/* ------------------------------------------------------------------
+   the counter
+   ------------------------------------------------------------------ */
+function counterCardHTML(it){
+  const sel = S.sel.has(it.id);
+  let head;
+  if (it.kind==='tweet') head = `<div class="rowline"><span class="avatar-sm" style="background:${it.av}"></span><span class="who">${esc(it.who)}</span><span class="src">· ${it.src}</span></div><div class="body-text">${esc(it.text)}</div>`;
+  else if (it.art) head = `${artHTML(it)}<div class="caption">${esc(it.caption)} <span>· ${it.src}</span></div>`;
+  else head = `<span class="src">${esc(it.src)}</span><div class="body-text" style="font-weight:600">${esc(it.title)}</div>${it.desc?`<div class="body-text" style="font-size:12px;color:var(--mut)">${esc(it.desc)}</div>`:''}`;
+  const chips = it.in.length
+    ? it.in.map(p => `<span class="projchip"><span class="swatch" style="background:${projColor(p)}"></span>${esc(p)}</span>`).join('')
+    : `<span class="ghostchip">on the counter</span>`;
+  return `<div class="card ${sel?'sel':''}" onclick="cardClick('${it.id}')"><span class="selmark">${sel?'✓':''}</span>${head}<div class="footer">${chips}<span class="meta-right">${it.age}</span></div></div>`;
+}
+function projColor(p){
+  if (PROJ_COLOR[p]) return PROJ_COLOR[p];
+  return (S.project && S.project.name === p) ? S.project.color : 'var(--fnt)';
+}
+function renderCounter(){
+  $('masonry').innerHTML = S.items.map(counterCardHTML).join('');
+  $('masonry').classList.toggle('selecting', S.selecting);
+  $('selectBtn').classList.toggle('on', S.selecting);
+  $('selectBtn').textContent = S.selecting ? 'done selecting' : 'select';
+  $('counterHint').textContent = '';
+  $('selCount').textContent = `${S.sel.size} selected`;
+  $('actionbar').classList.toggle('show', S.sel.size>0);
+  $('counterCount').textContent = S.items.filter(i=>!i.in.length).length;
+}
+function toggleSelecting(){
+  S.selecting = !S.selecting;
+  if (!S.selecting) S.sel.clear();
+  renderCounter(); syncMocknav();
+}
+function cardClick(id){
+  if (!S.selecting){ S.selecting = true; }
+  S.sel.has(id) ? S.sel.delete(id) : S.sel.add(id);
+  renderCounter(); syncMocknav();
+}
+function clearSel(){ S.sel.clear(); S.selecting=false; renderCounter(); syncMocknav(); }
+
+/* ------------------------------------------------------------------
+   1 · inspo — the new-project sheet
+   ------------------------------------------------------------------ */
+function startNew(ids){
+  if (S.project){ toast('this mockup makes one project — hit reset to start over'); go('project'); return; }
+  S.picked = [...ids];
+  S.sel.clear(); S.selecting = false;
+  go('new');
+  setTimeout(()=>$('nameInput').focus(), 50);
+}
+function onName(){
+  S.name = $('nameInput').value;
+  $('slugLine').textContent = '/projects/' + (slugify(S.name) || '…');
+  renderArrowPreview();
+}
+function renderNew(){
+  $('nameInput').value = S.name;
+  $('blurbInput').value = S.blurb;
+  $('slugLine').textContent = '/projects/' + (slugify(S.name) || '…');
+  document.querySelectorAll('.opt').forEach(o => o.classList.toggle('on', o.dataset.status === S.startStatus));
+  // tray
+  $('tray').innerHTML = S.picked.length
+    ? S.picked.map(id => `<div class="mini pop">${miniHTML(item(id), `<button class="x" title="remove" onclick="unpick('${id}')">✕</button>`)}</div>`).join('')
+    : `<div class="tray-empty">pick a few things below</div>`;
+  $('madeFromCount').textContent = S.picked.length ? `${S.picked.length} saved thing${S.picked.length>1?'s':''}` : '';
+  // picker
+  $('picker').innerHTML = S.items.map(it => {
+    const taken = S.picked.includes(it.id);
+    const also = it.in.length ? `<span class="projchip also"><span class="swatch" style="background:${projColor(it.in[0])}"></span>also in ${esc(it.in[0])}</span>` : '';
+    return `<div class="mini pick ${taken?'taken':''}" onclick="togglePick('${it.id}')">${it.art ? miniHTML(it) : miniHTML(it, also)}</div>`;
+  }).join('');
+  renderArrowPreview();
+  renderPaletteProposal();
+}
+function togglePick(id){
+  S.picked.includes(id) ? S.picked = S.picked.filter(x=>x!==id) : S.picked.push(id);
+  renderNew();
+}
+function unpick(id){ event.stopPropagation(); S.picked = S.picked.filter(x=>x!==id); renderNew(); }
+function pasteInspo(input){
+  const url = input.value.trim(); if(!url) return;
+  const id = 'p'+Date.now();
+  const host = url.replace(/^https?:\/\//,'').split('/')[0];
+  S.items.unshift({ id, kind:'other', title:url.replace(/^https?:\/\//,''), src:`link · ${host}`, in:[], age:'now', vis:'private' });
+  S.picked.push(id); input.value='';
+  renderNew(); toast('added');
+}
+function pickStartStatus(btn){ S.startStatus = btn.dataset.status; renderNew(); }
+function renderArrowPreview(){
+  const n = S.picked.length;
+  $('arrowPreview').innerHTML =
+    `<span class="node ${n?'':'empty'}">${n ? `${n} saved thing${n>1?'s':''}` : 'nothing yet'}</span><span class="arr">→</span>` +
+    `<span class="node proj">${esc(S.name.trim() || 'untitled')}</span><span class="arr">→</span>` +
+    `<span class="node empty">nothing out yet</span>`;
+}
+/* auto-extraction proposes, the user disposes: palette pulled from linked images */
+function pickedPalette(){
+  const cols = []; S.picked.map(item).forEach(it => (it.palette||[]).forEach(c => { if(!cols.includes(c)) cols.push(c); }));
+  return cols;
+}
+function renderPaletteProposal(){
+  const el = $('paletteProposal'); const pal = pickedPalette();
+  const imgs = S.picked.map(item).filter(i=>i.palette).length;
+  if (!pal.length){ el.style.display='none'; return; }
+  el.style.display='block';
+  const dots = pal.map(c=>`<span class="swatchdot" style="background:${c}"></span>`).join('');
+  if (S.paletteState==='kept') el.innerHTML = `<h4>palette</h4><div class="kept"><span style="display:flex">${dots}</span> kept</div>`;
+  else if (S.paletteState==='dropped') el.innerHTML = `<h4>palette</h4><div class="kept">dropped. <a style="color:var(--accent)" onclick="S.paletteState='pending';renderPaletteProposal()">undo</a></div>`;
+  else el.innerHTML = `<h4>palette</h4><div class="proposal"><span class="from">from your images</span><span style="display:flex">${dots}</span><span style="flex:1"></span><button class="softbtn" onclick="S.paletteState='kept';renderPaletteProposal()">✓ keep</button><button class="rejbtn" onclick="S.paletteState='dropped';renderPaletteProposal()">✕</button></div>`;
+}
+function createProject(){
+  const name = S.name.trim() || 'untitled';
+  const pal = pickedPalette();
+  const keptPal = S.paletteState==='kept' ? pal : [];
+  const P = {
+    name, slug: slugify(name) || 'untitled', blurb: S.blurb.trim(),
+    status: S.startStatus, visibility:'private',
+    color: keptPal[0] || '#b9b9c0',
+    items: [...S.picked], arrangement:'collage', captions:{},
+    ingredients: keptPal.map(c => ({kind:'color', value:c})),
+    pendingPalette: S.paletteState==='pending' && pal.length ? pal : null,
+    proposals: [],
+    events: [{ d: TODAY, note:`started from ${S.picked.length} saved thing${S.picked.length===1?'':'s'}`, auto:true }],
+    artifacts: [], cover:null, himi:'', today: new Date(TODAY), skipped:false, nudge:null,
+    startedAt: new Date(TODAY), finishedAt:null, spotlight:false, publicItems:new Set(), shipSeen:false,
+  };
+  S.project = P;
+  // edges: each picked item now also points at this project
+  P.items.forEach(id => { const it = item(id); if(!it.in.includes(name)) it.in.push(name); });
+  renderSidebarProject(true);
+  go('project');
+  toast(`${name} is ${STATUS[P.status].label}`);
+}
+function renderSidebarProject(flash){
+  const P = S.project; const row = $('newProjRow');
+  if (!P){ row.innerHTML=''; return; }
+  row.innerHTML = `<div class="navrow ${flash?'fresh':''}" data-nav="project" onclick="go('project')"><span class="swatch" style="background:${P.color}"></span> ${esc(P.name)} <small>${STATUS[P.status].label}</small></div>`;
+  document.querySelectorAll('.navrow').forEach(n => n.classList.toggle('active', n.dataset.nav === S.view));
+}
+
+/* ------------------------------------------------------------------
+   2 + 3 · the project page — process and output live here
+   ------------------------------------------------------------------ */
+function phaseOf(){
+  if (!S.project) return 'inspo';
+  if (S.view==='done' || S.project.artifacts.length) return 'output';
+  return 'process';
+}
+function renderProject(){
+  const P = S.project; if(!P) return;
+  const st = STATUS[P.status];
+  const dates = P.finishedAt ? `${fmt(P.startedAt)} → ${fmt(P.finishedAt)}` : `${fmt(P.startedAt)} → now`;
+  const nOut = P.artifacts.filter(a=>!a.loading).length;
+
+  // hero
+  let hero;
+  if (P.cover==='riso' || P.cover==='receipt') hero = `<div class="hero-media">${artHTML({art:P.cover})}<span class="tag">cover · from your inspiration</span></div>`;
+  else if (P.cover==='print') hero = `<div class="hero-media">${artHTML({art:'print'})}<span class="tag">cover · from the repo preview</span></div>`;
+  else if (P.cover==='demo') hero = `<div class="hero-media" style="background:#ece9e2">${artHTML({art:'print'})}<span class="tag">▶ live demo · click to launch</span></div>`;
+  else hero = `<div class="hero-media empty"><b>no cover yet</b></div>`;
+
+  // ingredients
+  const groups = ['tool','library','font'].map(k => P.ingredients.filter(i=>i.kind===k).map(i=>`<span class="chipval">${esc(i.value)}</span>`).join('')).filter(Boolean);
+  const colors = P.ingredients.filter(i=>i.kind==='color');
+  if (colors.length) groups.push(`<span style="display:flex">${colors.map(c=>`<span class="swatchdot" style="background:${c.value}"></span>`).join('')}</span>`);
+  let pending = '';
+  if (P.pendingPalette) pending += `<div class="pendingrow"><span class="from">palette from your images —</span><span style="display:flex">${P.pendingPalette.map(c=>`<span class="swatchdot" style="background:${c}"></span>`).join('')}</span><span class="acts"><button class="softbtn" onclick="keepPalette(true)">✓ keep</button><button class="rejbtn" onclick="keepPalette(false)">✕</button></span></div>`;
+  P.proposals.forEach((pr,ix) => {
+    pending += `<div class="pendingrow"><span class="from">${esc(pr.from)} —</span>${pr.items.map(i=>`<span class="chipval pending">${esc(i.value)}</span>`).join('')}<span class="acts"><button class="softbtn" onclick="keepProposal(${ix},true)">✓ keep</button><button class="rejbtn" onclick="keepProposal(${ix},false)">✕</button></span></div>`;
+  });
+  const nPending = P.proposals.reduce((a,p)=>a+p.items.length,0) + (P.pendingPalette?1:0);
+  const ingBody = groups.length
+    ? `<div class="ing-row">${groups.join('<span class="dotsep">·</span>')}<button class="pill ghost" onclick="addIngredient()">+ add</button></div>`
+    : `<div class="ing-row"><button class="pill ghost" onclick="addIngredient()">+ add</button></div>`;
+
+  // inspiration wall
+  const its = P.items.map(item);
+  const wall = P.arrangement==='collage'
+    ? `<div class="mini-grid">${its.map(it=>`<div class="mini">${miniHTML(it)}</div>`).join('')}</div>`
+    : `<div class="seq">${its.map((it,i)=>`<div class="seqrow"><span class="n">${i+1}</span><div class="mini">${miniHTML(it)}</div><input placeholder="why it mattered" value="${esc(P.captions[it.id]||'')}" oninput="S.project.captions['${it.id}']=this.value"></div>`).join('')}</div>`;
+
+  // timeline
+  const tl = P.events.map(e => `<div class="tl-item ${e.isNew?'new':''}"><span class="date">${fmt(e.d)}</span><span class="text ${e.auto?'auto':''}">${esc(e.note)}${e.link?` (<a>${esc(e.link)}</a>)`:''}</span></div>`).join('');
+  P.events.forEach(e => e.isNew=false);
+
+  // out in the world
+  const ow = P.artifacts.map(a => a.loading
+    ? `<div class="panel ow-card loading new"><div class="head"><b>unfurling…</b></div><span class="url mono">${esc(a.url)}</span></div>`
+    : `<div class="panel ow-card ${a.isNew?'new':''}"><div class="head"><b>${esc(a.title)}</b><span class="src">· ${esc(a.src)}</span><span class="kind mono">${a.kindLabel}</span></div><p>${esc(a.desc)}</p><span class="url mono">${esc(a.url)}</span></div>`).join('');
+  const unused = TRY_LINKS.filter(u => !P.artifacts.some(a=>a.url===u));
+  const pasteBox = `<div class="ow-paste"><input id="owInput" aria-label="paste a link" placeholder="paste where it lives" onkeydown="if(event.key==='Enter')addArtifact(this.value)">${unused.length?`<div class="tries"><span class="sub" style="font-size:10.5px">try:</span>${unused.map(u=>`<button onclick="addArtifact('${u}')">${u}</button>`).join('')}</div>`:''}</div>`;
+
+  const nudge = P.nudge ? `<div class="nudge"><p>${P.nudge.text}</p>${P.nudge.actions}</div>` : '';
+
+  $('view-project').innerHTML = `
+    <a class="breadcrumb" onclick="go('counter')">← the counter</a>
+    <div class="recipe-head">
+      <div>
+        <h1 class="recipe-title syne">${esc(P.name)}</h1>
+        ${P.blurb?`<p class="recipe-blurb">${esc(P.blurb)}</p>`:''}
+        <div class="status-row">
+          <button class="statuspill" onclick="cycleStatus()" title="change status"><span class="swatch" style="background:${st.color}"></span>${st.label} ⌄</button>
+          <span class="datestext">${dates}</span>
+        </div>
+      </div>
+      <div class="vistoggle">
+        <span style="font-weight:500;font-size:13px;">${P.visibility==='public'?'public':'private'}</span>
+        <button class="switch ${P.visibility==='public'?'on':''}" onclick="visClick()"><span class="knob"></span></button>
+      </div>
+    </div>
+
+    <div class="panel graphstrip">
+      <span class="seg"><b>${P.items.length}</b> saved thing${P.items.length===1?'':'s'}</span><span class="arr">→</span>
+      <span class="seg"><span class="swatch" style="width:7px;height:7px;background:${P.color}"></span><b>${esc(P.name)}</b> · ${P.events.filter(e=>!e.auto).length} moment${P.events.filter(e=>!e.auto).length===1?'':'s'}</span><span class="arr">→</span>
+      <span class="seg">${nOut ? `<b>${nOut}</b> out in the world` : 'nothing out yet'}</span>
+    </div>
+
+    ${nudge}
+    ${hero}
+
+    <div class="panel ingredients">
+      <div class="ing-head"><span class="sectitle" style="font-size:13px">ingredients</span>${nPending?`<span class="sub" style="margin-left:auto">${nPending} suggested</span>`:''}</div>
+      ${ingBody}
+      ${pending}
+    </div>
+
+    <div class="recipe-grid">
+      <div>
+        <div class="insp-head">
+          <span class="sectitle">inspiration · ${P.items.length}</span>
+          <button class="arrangebtn" onclick="toggleArrange()">arrange: ${P.arrangement} ⌄</button>
+        </div>
+        ${wall}
+        <a class="addmore" onclick="toast('opens the counter picker')">+ add more</a>
+      </div>
+      <div class="panel himi-card">
+        <div class="himi-head"><span class="sectitle">how i made it</span>${P.events.filter(e=>!e.auto).length>=2 && !P.himi ? `<button class="softbtn" onclick="openShip(true)">draft this from my timeline</button>`:''}</div>
+        <p class="himi-intro ${P.himi?'':'empty'}">${P.himi ? esc(P.himi) : 'write it whenever.'}</p>
+        <div class="himi-line"></div>
+        ${tl}
+        <div class="logbox"><span class="date">${fmt(P.today)}</span><input class="field" id="logInput" placeholder="what happened?" onkeydown="if(event.key==='Enter')logMoment(this)"></div>
+      </div>
+    </div>
+
+    <div class="ow-head"><span class="sectitle">out in the world</span></div>
+    <div class="ow-grid" id="owGrid">${ow}${pasteBox}</div>
+  `;
+  renderSidebarProject(false);
+  syncMocknav();
+}
+
+function keepPalette(keep){
+  const P = S.project;
+  if (keep){ P.pendingPalette.forEach(c => P.ingredients.push({kind:'color', value:c})); P.color = P.pendingPalette[0]; }
+  P.pendingPalette = null; renderProject();
+}
+function keepProposal(ix, keep){
+  const P = S.project; const pr = P.proposals.splice(ix,1)[0];
+  if (keep) pr.items.forEach(i => { if(!P.ingredients.some(x=>x.value===i.value)) P.ingredients.push(i); });
+  renderProject(); toast(keep ? `kept ${pr.items.length}` : 'dropped');
+}
+function addIngredient(){
+  const v = prompt('add an ingredient (a tool, font, library, or #hex)'); if(!v) return;
+  const kind = /^#[0-9a-f]{3,8}$/i.test(v.trim()) ? 'color' : 'tool';
+  S.project.ingredients.push({kind, value:v.trim().toLowerCase()}); renderProject();
+}
+function toggleArrange(){ const P=S.project; P.arrangement = P.arrangement==='collage'?'sequence':'collage'; renderProject(); }
+function cycleStatus(){
+  const order = ['fermenting','in_the_oven','fully_baked','flat'];
+  const P = S.project; P.status = order[(order.indexOf(P.status)+1)%order.length];
+  P.finishedAt = P.status==='fully_baked' ? lastActivity() : null;
+  P.nudge = null; renderProject(); toast('status → '+STATUS[P.status].label);
+}
+function lastActivity(){
+  const P = S.project; const ds = [...P.events.map(e=>e.d)];
+  return new Date(Math.max(...ds.map(d=>+d), +P.today));
+}
+function visClick(){
+  const P = S.project;
+  if (P.visibility==='public'){ P.visibility='private'; renderProject(); toast('back to private'); return; }
+  openShip(false, true);
+}
+
+/* process: logging moments, the fermenting → in the oven nudge */
+function logMoment(input){
+  const v = input.value.trim(); if(!v) return;
+  const P = S.project;
+  P.events.push({ d:new Date(P.today), note:v, isNew:true });
+  if (P.status==='fermenting' && !P.nudgeDismissed) inOvenNudge();
+  renderProject();
+  setTimeout(()=>$('logInput') && $('logInput').focus(), 0);
+}
+function inOvenNudge(){
+  S.project.nudge = {
+    text:`sounds like it's <b>in the oven</b>.`,
+    actions:`<button class="softbtn" onclick="setStatus('in_the_oven')">move it</button><button class="rejbtn" onclick="S.project.nudge=null;S.project.nudgeDismissed=true;renderProject()">not yet</button>`
+  };
+}
+function setStatus(s){
+  const P = S.project; P.status = s; P.nudge = null;
+  P.finishedAt = s==='fully_baked' ? lastActivity() : null;
+  renderProject(); toast('status → '+STATUS[s].label);
+}
+function skipAhead(){
+  const P = S.project; if(!P || P.skipped) return;
+  P.skipped = true;
+  SKIP_EVENTS.forEach(e => P.events.push({ d:new Date(e.d+'T12:00:00'), note:e.note, link:e.link, isNew:true }));
+  P.events.sort((a,b)=>a.d-b.d);
+  SKIP_PROPOSALS.forEach(p => P.proposals.push(JSON.parse(JSON.stringify(p))));
+  P.today = new Date('2026-12-21T12:00:00');
+  if (P.status==='fermenting') inOvenNudge();
+  go('project');
+  toast('three weeks later…');
+}
+
+/* output: paste an artifact → unfurl → ship sheet */
+function classify(url){
+  const u = url.replace(/^https?:\/\//,'');
+  if (/github\.com/.test(u)) return { kind:'repo', kindLabel:'repo', src:'github', title:u.split('/').pop(), desc:'node + esc/pos. prints your week of saved links as a two-tone zine.' };
+  if (/(x|twitter)\.com/.test(u)) return { kind:'tweet_thread', kindLabel:'thread', src:'twitter', title:'the sunday print', desc:'"my bookmarks come out of a receipt printer now" — and a photo of a two-foot curl of paper.' };
+  return { kind:'demo', kindLabel:'demo', src:u.split('/')[0], title:'print preview', desc:'paste a link, watch it print. no printer required.' };
+}
+function addArtifact(raw){
+  const url = (raw||'').trim(); if(!url) return;
+  const P = S.project; const a = { url, loading:true };
+  P.artifacts.push(a); renderProject();
+  setTimeout(() => {
+    Object.assign(a, classify(url), { loading:false, isNew:true });
+    renderProject(); a.isNew = false;
+    if (!P.shipSeen && P.status!=='fully_baked') setTimeout(()=>openShip(false), 450);
+  }, 800);
+}
+
+/* ------------------------------------------------------------------
+   the ship sheet — status, cover, story, who sees it
+   ------------------------------------------------------------------ */
+let SH; // sheet draft
+function openShip(focusDraft, focusVis){
+  const P = S.project; P.shipSeen = true;
+  SH = {
+    status: P.artifacts.length && P.status!=='fully_baked' ? 'fully_baked' : P.status,
+    cover: P.cover || (P.artifacts.some(a=>a.kind==='repo') ? 'print' : (P.items.map(item).find(i=>i.art && i.art!=='dark')||{}).art || null),
+    himi: P.himi,
+    visibility: focusVis ? 'public' : P.visibility,
+    publicItems: new Set(P.publicItems),
+    spotlight: P.spotlight || !!focusVis,
+  };
+  renderSheet();
+  $('scrim').classList.add('show');
+  if (focusDraft) setTimeout(()=>draftHimi(), 300);
+}
+function closeShip(){ $('scrim').classList.remove('show'); }
+function renderSheet(){
+  const P = S.project;
+  const covers = [];
+  P.items.map(item).filter(i=>i.art && i.art!=='dark').forEach(i => covers.push({ key:i.art, html:artHTML(i), label:i.caption }));
+  if (P.artifacts.some(a=>a.kind==='repo')) covers.push({ key:'print', html:artHTML({art:'print'}), label:'repo preview' });
+  if (P.artifacts.some(a=>a.kind==='demo')) covers.push({ key:'demo', html:`<div class="demo">▶ live demo</div>`, label:'embed the demo' });
+  const its = P.items.map(item);
+  const nArt = P.artifacts.filter(a=>!a.loading).length;
+  $('sheet').innerHTML = `
+    <h2>${nArt ? 'it\'s out there.' : 'wrap it up'}</h2>
+    <p class="lede">all optional.</p>
+
+    <section>
+      <h5>status</h5>
+      <div class="seg2">
+        ${['in_the_oven','fully_baked','flat'].map(s => `<button class="opt ${SH.status===s?'on':''}" style="padding:8px 12px;" onclick="SH.status='${s}';renderSheet()"><span class="swatch" style="background:${STATUS[s].color}"></span><div><b>${STATUS[s].label}</b></div></button>`).join('')}
+      </div>
+    </section>
+
+    <section>
+      <h5>cover</h5>
+      ${covers.length ? `<div class="covers">${covers.map(c=>`<button class="cover ${SH.cover===c.key?'on':''}" onclick="SH.cover='${c.key}';renderSheet()">${c.html}<span>${esc(c.label)}</span></button>`).join('')}</div>` : `<div class="sub">nothing to pull from yet — link an image or ship something.</div>`}
+    </section>
+
+    <section>
+      <h5>how i made it<button class="softbtn" style="margin-left:auto" onclick="draftHimi()">draft this from my timeline</button></h5>
+      <textarea class="draftarea" id="himiArea" placeholder="how it came together" oninput="SH.himi=this.value">${esc(SH.himi)}</textarea>
+      <div class="draftnote" id="draftNote">${SH.drafted ? 'a draft — make it yours.' : ''}</div>
+    </section>
+
+    <section>
+      <h5>who sees it</h5>
+      <div class="visrow">
+        <div class="what"><b>${SH.visibility==='public'?'public':'private'}</b><span class="sub">${SH.visibility==='public' ? `bakingsoda.dev/@katie/${P.slug}` : 'just you, for now'}</span></div>
+        <button class="switch ${SH.visibility==='public'?'on':''}" onclick="SH.visibility = SH.visibility==='public'?'private':'public'; renderSheet()"><span class="knob"></span></button>
+      </div>
+      <div class="pubdetail ${SH.visibility==='public'?'show':''}">
+        <div class="sub" style="color:var(--mut)">show this inspo too:</div>
+        <div class="insplist">
+          ${its.map(it => `<div class="checkrow ${SH.publicItems.has(it.id)?'on':''}" onclick="toggleSet(SH.publicItems,'${it.id}')"><span class="box">${SH.publicItems.has(it.id)?'✓':''}</span><span>${esc(titleOf(it).slice(0,48))}${titleOf(it).length>48?'…':''}</span><span class="meta">${it.src}</span></div>`).join('')}
+        </div>
+        <div class="checkrow ${SH.spotlight?'on':''}" onclick="SH.spotlight=!SH.spotlight;renderSheet()"><span class="box">${SH.spotlight?'✓':''}</span><span>spotlight on your page</span></div>
+      </div>
+    </section>
+
+    <div class="foot">
+      <button class="btn quiet" onclick="closeShip()">later</button>
+      <button class="btn primary" onclick="saveShip()">save</button>
+    </div>`;
+}
+function toggleSet(set, id){ set.has(id) ? set.delete(id) : set.add(id); renderSheet(); }
+function draftHimi(){
+  const text = `started as a pile of riso spreads and one kelli anderson line i couldn't shake — paper is a machine you can print. a $40 thermal printer made it real. most of the work was faking two-color riso out of one-color heat. now the counter prints itself every sunday.`;
+  const area = $('himiArea'); if(!area) return;
+  area.value = ''; SH.drafted = true; let i = 0;
+  clearInterval(window._dt);
+  window._dt = setInterval(() => {
+    i += 3; area.value = text.slice(0,i); SH.himi = area.value;
+    if (i >= text.length){ clearInterval(window._dt); $('draftNote').textContent = 'a draft — make it yours.'; }
+  }, 16);
+}
+function saveShip(){
+  const P = S.project; clearInterval(window._dt);
+  const wasPublic = P.visibility==='public';
+  P.status = SH.status; P.cover = SH.cover; P.himi = SH.himi.trim();
+  P.visibility = SH.visibility; P.publicItems = SH.publicItems; P.spotlight = SH.spotlight;
+  P.finishedAt = P.status==='fully_baked' ? lastActivity() : null;
+  P.nudge = null;
+  closeShip();
+  if (P.status==='fully_baked') go('done');
+  else { renderProject(); toast(P.visibility==='public' && !wasPublic ? 'it\'s public' : 'saved'); }
+}
+
+/* ------------------------------------------------------------------
+   done — the whole arrow, drawn
+   ------------------------------------------------------------------ */
+function renderDone(){
+  const P = S.project; if(!P) return;
+  const its = P.items.map(item);
+  const arts = P.artifacts.filter(a=>!a.loading);
+  const days = Math.round((P.finishedAt - P.startedAt)/86400000);
+  const span = days >= 14 ? `${Math.round(days/7)} weeks` : `${days} days`;
+  const cover = P.cover==='demo' ? artHTML({art:'print'}) : (P.cover ? artHTML({art:P.cover}) : `<div class="art" style="height:130px;background:${P.color};opacity:.25"></div>`);
+  const ic = { tweet:'tw', article:'es', paper:'pdf', repo:'gh', other:'ln', video:'yt' };
+  $('view-done').innerHTML = `
+    <div class="done-head">
+      <h1 class="syne">${esc(P.name)} is fully baked.</h1>
+      <p>${fmt(P.startedAt)} → ${fmt(P.finishedAt)} · ${span}</p>
+    </div>
+    <div class="graph" id="graph">
+      <svg id="graphSvg"></svg>
+      <div class="col" id="gIn">
+        <span class="colhead">inspo</span>
+        ${its.map(it => `<div class="gnode">${it.art ? artHTML(it) : `<span class="ic">${ic[it.kind]||'ln'}</span>`}<div><div class="t">${esc(titleOf(it))}</div><div class="s">${esc(it.src)}</div></div></div>`).join('')}
+      </div>
+      <div class="col">
+        <span class="colhead">process</span>
+        <div class="gproj" id="gProj">
+          ${cover}
+          <div class="body">
+            <div class="name">${esc(P.name)}</div>
+            ${P.himi ? `<p>${esc(P.himi.slice(0,120))}${P.himi.length>120?'…':''}</p>` : ''}
+            <div class="status-row"><span class="statuspill"><span class="swatch" style="background:${STATUS[P.status].color}"></span>${STATUS[P.status].label}</span><span class="datestext sub">${P.events.filter(e=>!e.auto).length} moments</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="col" id="gOut">
+        <span class="colhead">output</span>
+        ${arts.length ? arts.map(a => `<div class="gnode"><span class="ic">${a.kindLabel}</span><div><div class="t">${esc(a.title)}</div><div class="s">${esc(a.src)}</div></div></div>`).join('') : `<div class="gnode" style="color:var(--fnt)">nothing out yet</div>`}
+      </div>
+    </div>
+    <div class="done-actions">
+      <button class="btn ink" onclick="go('project')">open the recipe</button>
+      <button class="btn quiet" onclick="go('counter')">back to the counter</button>
+      ${P.visibility==='public' ? `<a class="publink">bakingsoda.dev/@katie/${P.slug} →</a>` : `<a class="publink" onclick="openShip(false,true)">share it →</a>`}
+    </div>`;
+  requestAnimationFrame(drawEdges);
+}
+function drawEdges(){
+  const g = $('graph'), svg = $('graphSvg'); if(!g || !svg) return;
+  if (getComputedStyle(svg).display==='none') return;
+  const box = g.getBoundingClientRect(); const proj = $('gProj').getBoundingClientRect();
+  const px1 = proj.left - box.left, px2 = proj.right - box.left, py = proj.top - box.top + proj.height/2;
+  const path = (x1,y1,x2,y2) => { const m=(x1+x2)/2; return `<path d="M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}" fill="none" stroke="#cfcfd5" stroke-width="1.5"/>`; };
+  let d = '';
+  document.querySelectorAll('#gIn .gnode').forEach(n => { const r=n.getBoundingClientRect(); d += path(r.right-box.left, r.top-box.top+r.height/2, px1, py); });
+  document.querySelectorAll('#gOut .gnode').forEach(n => { const r=n.getBoundingClientRect(); d += path(px2, py, r.left-box.left, r.top-box.top+r.height/2); });
+  svg.innerHTML = d;
+}
+window.addEventListener('resize', () => { if (S.view==='done') drawEdges(); });
+
+/* ------------------------------------------------------------------
+   mockup chrome
+   ------------------------------------------------------------------ */
+function syncMocknav(){
+  const ph = phaseOf();
+  document.querySelectorAll('.mocknav .phases button').forEach(b => b.classList.toggle('on', b.dataset.phase===ph));
+  const P = S.project; let hint = '';
+  if (S.view==='counter' && !P) hint = S.sel.size ? 'start a project from these.' : 'click a few cards.';
+  else if (S.view==='new') hint = 'name it, then start it.';
+  else if (S.view==='project' && P && !P.skipped && !P.artifacts.length) hint = 'log a moment, then skip ahead.';
+  else if (S.view==='project' && P && P.skipped && !P.artifacts.length) hint = 'paste a link under "out in the world".';
+  else if (S.view==='project' && P && P.artifacts.length) hint = 'flip the switch to share it.';
+  else if (S.view==='done') hint = 'done. reset to walk it again.';
+  else hint = 'the counter, after.';
+  $('hint').textContent = hint;
+  $('skipBtn').hidden = !(S.view==='project' && P && !P.skipped);
+}
+function jump(phase){
+  closeShip();
+  if (phase==='inspo'){ if (S.project) resetAll(); else go('counter'); return; }
+  if (!S.project){
+    S.picked = [...DEMO_SELECTION]; S.name = 'receipt zine';
+    S.blurb = 'your week of saved links, printed as a two-tone zine on a thermal printer';
+    S.paletteState = 'kept'; createProject();
+  }
+  if (phase==='process'){ go('project'); return; }
+  if (phase==='output'){
+    if (!S.project.skipped) skipAhead();
+    go('project');
+    setTimeout(()=>{ const g=$('owGrid'); g && g.scrollIntoView({behavior:'smooth', block:'center'}); }, 60);
+  }
+}
+function resetAll(){
+  closeShip(); S = fresh(); renderSidebarProject(false); go('counter');
+}
+
+S = fresh();
+go('counter');
+</script>
+</body>
+</html>
