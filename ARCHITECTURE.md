@@ -34,7 +34,7 @@ src/
     data.ts          ← private reads, always scoped to one user
     unfurl.ts        ← paste a URL → title/summary/image (oEmbed, then preview tags)
     url.ts           ← urlKey (shared preview cache key) + safeFetch (no private addresses)
-    media.ts         ← shrink to WebP, store once by content hash (Vercel Blob)
+    media.ts         ← shrink to WebP, store once by content hash (private Blob, ADR-0007)
     browser-media.ts ← browser side: shrink before upload, "capture what i see"
     id.ts            ← nanoid helper
   components/
@@ -52,6 +52,7 @@ src/
       projects/              ← list (tag filter) and [slug] = three stages
       a/[id]/                ← one artifact up close: pen, stickies, comments
     s/[token]/               ← share page: one project, read-only (public)
+    m/[...path]/             ← serves stored files from the private store (ADR-0007)
     u/[handle]/, embed/      ← public profile + embed (still stubs)
     api/auth/[...path]/      ← forwards to Neon Auth, same-origin cookies
 scripts/migrate.mjs          ← npm run db:migrate (Neon HTTP driver)

@@ -10,6 +10,7 @@
  *   /u       public profiles
  *   /embed   the iframe target for portfolio embeds
  *   /s       unlisted share links
+ *   /m       stored images and files (ADR-0007)
  *   /api/health  deployment check (no data, fingerprints only)
  *
  * Redirects are a convenience, not the security boundary: route
@@ -19,7 +20,7 @@ import { auth } from "@/lib/auth/server";
 
 export default auth.middleware({
   loginUrl: "/auth/sign-in",
-  publicRoutes: ["/", "/demo", "/u", "/embed", "/s", "/api/health"],
+  publicRoutes: ["/", "/demo", "/u", "/embed", "/s", "/m", "/api/health"],
 });
 
 export const config = {
