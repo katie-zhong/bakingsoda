@@ -8,7 +8,8 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useIsClient } from "@/lib/browser-media";
-import { STATUS_DOT, STATUS_LABEL, VISIBILITY_LABEL } from "@/components/display/labels";
+import { STATUS_LABEL, VISIBILITY_HINT, VISIBILITY_LABEL } from "@/components/display/labels";
+import { StatusSlider } from "./status-slider";
 import { addTag, deleteProject, removeTag, rotateShareLink, updateProject } from "../../actions";
 
 type P = {
@@ -26,6 +27,8 @@ export function ProjectHeader({ project: p }: { project: P }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // Local so the slider moves on click; the server copy catches up on refresh.
+  const [status, setStatus] = useState(p.status);
   const origin = useIsClient() ? window.location.origin : "";
   const shareUrl = `${origin}/s/${p.shareToken}`;
 
@@ -46,21 +49,6 @@ export function ProjectHeader({ project: p }: { project: P }) {
           onBlur={(e) => e.target.value.trim() && e.target.value !== p.name && run(() => updateProject(p.id, { name: e.target.value }))}
           className="min-w-0 flex-1 rounded-lg bg-transparent font-display text-3xl font-bold text-ink focus:bg-paper focus:outline-none"
         />
-        <label className="flex items-center gap-2 rounded-full border border-bor px-3 py-1.5 text-sm text-ink">
-          <span className="h-2 w-2 rounded-full" style={{ background: STATUS_DOT[p.status] }} />
-          <select
-            value={p.status}
-            aria-label="status"
-            onChange={(e) => run(() => updateProject(p.id, { status: e.target.value as P["status"] }))}
-            className="bg-transparent focus:outline-none"
-          >
-            {Object.entries(STATUS_LABEL).map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
 
       <textarea
@@ -72,19 +60,32 @@ export function ProjectHeader({ project: p }: { project: P }) {
         className="mt-2 w-full resize-none rounded-lg bg-transparent text-sm text-mut placeholder:text-fnt focus:bg-paper focus:outline-none"
       />
 
+      <div className="mt-4">
+        <StatusSlider
+          value={status}
+          onChange={(next) => {
+            setStatus(next);
+            run(() => updateProject(p.id, { status: next }));
+          }}
+        />
+      </div>
+
       <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-        <select
-          value={p.visibility}
-          aria-label="who can see this"
-          onChange={(e) => run(() => updateProject(p.id, { visibility: e.target.value as P["visibility"] }))}
-          className="rounded-full border border-bor bg-white px-3 py-1.5 text-ink focus:outline-none"
-        >
-          {Object.entries(VISIBILITY_LABEL).map(([v, l]) => (
-            <option key={v} value={v}>
-              {l}
-            </option>
-          ))}
-        </select>
+        <label className="flex items-center gap-2 rounded-full border border-bor bg-white py-1.5 pl-3.5 pr-2 text-ink">
+          <span className="text-fnt">visibility</span>
+          <select
+            value={p.visibility}
+            aria-label="visibility"
+            onChange={(e) => run(() => updateProject(p.id, { visibility: e.target.value as P["visibility"] }))}
+            className="bg-transparent font-medium focus:outline-none"
+          >
+            {(Object.keys(VISIBILITY_LABEL) as P["visibility"][]).map((v) => (
+              <option key={v} value={v}>
+                {VISIBILITY_LABEL[v]} — {VISIBILITY_HINT[v]}
+              </option>
+            ))}
+          </select>
+        </label>
 
         {p.visibility !== "private" && (
           <>
@@ -144,7 +145,7 @@ export function ProjectHeader({ project: p }: { project: P }) {
 
         <button
           type="button"
-          onClick={() => confirm(`delete "${p.name}"? what you saved stays on your counter.`) && start(() => deleteProject(p.id))}
+          onClick={() => confirm(`delete "${p.name}"? what you saved stays in your inspiration.`) && start(() => deleteProject(p.id))}
           className="ml-auto rounded-full px-3 py-1.5 text-xs text-fnt hover:text-accent"
         >
           delete project

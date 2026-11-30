@@ -58,12 +58,12 @@ const userId = (name = "user_id") =>
 /* Enums — the vocabulary of the app                                   */
 /* ------------------------------------------------------------------ */
 
-/** Project lifecycle. The names are product copy, on purpose. */
+/** Project lifecycle. Labels live in components/display/labels.ts. */
 export const projectStatus = pgEnum("project_status", [
-  "fermenting", // backburner — quietly improving while ignored
-  "in_the_oven", // actively building
-  "fully_baked", // finished
-  "flat", // orphaned — it just didn't rise, no shame
+  "fermenting", // shown as "collecting inspiration"
+  "in_the_oven", // shown as "in the oven" — actively building
+  "fully_baked", // shown as "ready to serve" — finished
+  "flat", // shown as "orphaned" — set aside, no shame
 ]);
 
 /**

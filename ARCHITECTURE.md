@@ -48,7 +48,7 @@ src/
     (app)/                   ← signed-in surfaces, share the sidebar chrome
       actions.ts             ← EVERY write: capture, projects, tags, annotations
       capture-bar.tsx        ← paste a link / image / file, capture screen, note
-      board/                 ← the counter: everything saved, masonry
+      board/                 ← your inspiration: everything saved, masonry
       projects/              ← list (tag filter) and [slug] = three stages
       a/[id]/                ← one artifact up close: pen, stickies, comments
     s/[token]/               ← share page: one project, read-only (public)

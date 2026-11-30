@@ -1,6 +1,6 @@
 /**
- * Chrome for every signed-in page: the sidebar from the mockups (the
- * counter, projects with status dots, new project, who's signed in).
+ * Chrome for every signed-in page: the sidebar from the mockups (your
+ * inspiration, projects with status dots, new project, who's signed in).
  * Also the session gate for the (app) group — proxy.ts redirects too,
  * but this layout is what guarantees `user` exists below it.
  */
@@ -29,7 +29,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
         <nav className="mt-5 flex gap-2 overflow-x-auto text-sm md:mt-8 md:block md:space-y-1 md:overflow-visible">
           <Link href="/board" className="shrink-0 rounded-full px-3 py-1.5 font-medium text-ink hover:bg-paper md:block md:rounded-xl">
-            the counter
+            your inspiration
           </Link>
           <Link href="/projects" className="shrink-0 rounded-full px-3 py-1.5 text-ink hover:bg-paper md:block md:rounded-xl">
             all projects
@@ -45,8 +45,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 className="flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-sm text-ink hover:bg-paper"
               >
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: STATUS_DOT[p.status] }} />
-                <span className="truncate">{p.name}</span>
-                <span className="ml-auto shrink-0 text-xs text-fnt">{STATUS_LABEL[p.status]}</span>
+                <span className="max-w-[65%] shrink-0 truncate">{p.name}</span>
+                <span className="ml-auto min-w-0 truncate text-xs text-fnt">{STATUS_LABEL[p.status]}</span>
               </Link>
             </li>
           ))}

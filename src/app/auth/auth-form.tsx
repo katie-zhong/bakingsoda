@@ -72,12 +72,12 @@ export function AuthForm({ mode }: { mode: Mode }) {
         className="w-full max-w-sm rounded-2xl bg-white p-7 shadow-card"
       >
         <h1 className="font-display text-2xl font-bold text-ink">
-          {isSignUp ? "start a batch" : "welcome back"}
+          {isSignUp ? "start a project" : "welcome back"}
         </h1>
         <p className="mt-1 text-sm text-mut">
           {isSignUp
             ? "make an account to save what inspires you."
-            : "sign in to your counter."}
+            : "sign in to your inspiration."}
         </p>
 
         <div className="mt-6 space-y-3">

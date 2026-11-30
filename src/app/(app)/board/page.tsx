@@ -1,5 +1,5 @@
 /**
- * The counter — everything you've saved, newest first, in a masonry
+ * Your inspiration — everything you've saved, newest first, in a masonry
  * grid. Design contract: Figma "01 · the board". Paste or drop anywhere
  * on the page to save. Cards open the annotation view.
  */
@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth/session";
 import { annotationCounts, listArtifacts } from "@/lib/data";
 import { ArtifactCard } from "@/components/display/artifact-card";
 import { CaptureBar } from "../capture-bar";
+import { StartProject } from "../start-project";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,10 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
 
   return (
     <main className="px-4 py-6 md:px-10 md:py-9">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl font-bold text-ink">your inspiration</h1>
+        <StartProject />
+      </div>
       <CaptureBar global placeholder="paste anything — a tweet, a pin, a substack post, a pdf" />
 
       {platforms.length > 1 && (
@@ -41,7 +46,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
 
       {shown.length === 0 ? (
         <div className="mt-10 rounded-2xl border border-dashed border-bor p-10 text-center">
-          <p className="font-display text-xl font-bold text-ink">the counter is empty</p>
+          <p className="font-display text-xl font-bold text-ink">nothing saved yet</p>
           <p className="mt-2 text-sm text-mut">
             paste a link anywhere on this page, drop an image, or write a note. it all lands here.
           </p>

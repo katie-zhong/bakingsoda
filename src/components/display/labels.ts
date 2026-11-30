@@ -1,12 +1,13 @@
 /**
  * Product copy for enum values, shared by the app and the share page.
- * The status vocabulary is fixed by CLAUDE.md.
+ * The status vocabulary is fixed by CLAUDE.md. Database values keep
+ * their original names (fermenting, fully_baked…); only the words change.
  */
 export const STATUS_LABEL = {
-  fermenting: "fermenting",
+  fermenting: "collecting inspiration",
   in_the_oven: "in the oven",
-  fully_baked: "fully baked",
-  flat: "flat",
+  fully_baked: "ready to serve",
+  flat: "orphaned",
 } as const;
 
 /** Status dots are data-colored, like the mockups; chrome stays neutral. */
@@ -29,10 +30,18 @@ export const STAGE_HINT = {
   output: "what shipped",
 } as const;
 
+/** Short names, in menu order. */
 export const VISIBILITY_LABEL = {
   private: "private",
-  unlisted: "anyone with the link",
   public: "public",
+  unlisted: "unlisted",
+} as const;
+
+/** What each one means, shown next to the name in the menu. */
+export const VISIBILITY_HINT = {
+  private: "just you",
+  public: "shows on your profile",
+  unlisted: "anyone with the link",
 } as const;
 
 export const STICKY_COLORS = ["#fff4b8", "#ffe6dc", "#dff3ee", "#e8e4ff"] as const;

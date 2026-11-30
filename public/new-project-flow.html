@@ -11,9 +11,10 @@
 
   the project page and header match the real ones in src/app/(app)/projects.
   what's proposed here and not built yet:
-    1. start a project from cards selected on the counter (they land in
-       inspiration), or from "+ new project" with a sheet instead of a bare name
-    2. pick a starting status on that sheet
+    1. start a project from cards selected in your inspiration (they land in
+       the inspiration stage), with a sheet instead of a bare name; drag
+       things into "made from"
+    2. pick a starting status and visibility on that sheet
     3. a nudge to "in the oven" when the first process thing shows up
     4. a wrap-up sheet when the first output lands: status, cover
        (projects.cover_artifact_id), who sees it
@@ -49,8 +50,8 @@
   .navrow:hover{ background:var(--paper); }
   .navrow.active{ background:var(--paper); font-weight:600; }
   .navrow .dot{ width:8px; height:8px; border-radius:50%; flex-shrink:0; }
-  .navrow .name{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .navrow small{ margin-left:auto; color:var(--fnt); font-size:12px; white-space:nowrap; }
+  .navrow .name{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex-shrink:0; max-width:65%; }
+  .navrow small{ margin-left:auto; min-width:0; color:var(--fnt); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .navrow.fresh{ animation:fresh 1.4s ease; }
   @keyframes fresh{ 0%{ background:var(--accent-soft);} 100%{ background:transparent;} }
   .navlabel{ margin:24px 0 8px; padding:0 12px; font-size:11px; font-weight:500; text-transform:uppercase; letter-spacing:.14em; color:var(--fnt); }
@@ -122,7 +123,7 @@
   .acard.sel{ box-shadow:0 0 0 2px var(--ink), var(--shadow); }
   .acard.sel .selmark{ background:var(--ink); border-color:var(--ink); }
 
-  /* ---------- the counter ---------- */
+  /* ---------- your inspiration ---------- */
   .capture{ display:flex; align-items:center; gap:10px; padding:10px 8px 10px 18px; background:rgba(255,255,255,0.8); border:1px solid var(--bor); border-radius:999px; }
   .capture input{ border:none; background:none; outline:none; flex:1; font-size:14px; }
   .capture input::placeholder{ color:var(--mut); }
@@ -200,6 +201,40 @@
   .tries{ display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
   .tries button{ font-size:11px; color:var(--fnt); padding:4px 9px; border-radius:999px; background:rgba(24,24,25,0.04); }
   .tries button:hover{ color:var(--ink); }
+
+  /* status slider — mirrors projects/[slug]/status-slider.tsx */
+  .slider{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .track{ position:relative; display:grid; grid-template-columns:repeat(3,1fr); background:var(--paper); border-radius:999px; padding:4px; font-size:13px; }
+  .track.off{ opacity:.5; }
+  .track.v{ grid-template-columns:1fr; border-radius:16px; }
+  .track.v .thumb{ border-radius:12px; }
+  .track.v .thumb{ width:auto; right:4px; height:calc((100% - 8px)/3); bottom:auto; }
+  .track.v button{ justify-content:flex-start; }
+  .thumb{ position:absolute; top:4px; bottom:4px; left:4px; width:calc((100% - 8px)/3); border-radius:999px; background:#fff; box-shadow:var(--shadow); transition:transform .3s ease; }
+  .track button{ position:relative; display:flex; align-items:center; justify-content:center; gap:8px; padding:6px 14px; border-radius:999px; color:var(--mut); white-space:nowrap; }
+  .track button.on{ color:var(--ink); font-weight:500; }
+  .track .dot{ width:8px; height:8px; border-radius:50%; }
+  .orph{ padding:6px 12px; border-radius:999px; font-size:13px; color:var(--fnt); }
+  .orph.on{ background:var(--ink); color:#fff; }
+  .vis{ display:inline-flex; align-items:center; gap:8px; padding:6px 8px 6px 14px; border-radius:999px; border:1px solid var(--bor); background:#fff; font-size:13px; }
+  .vis .k{ color:var(--fnt); }
+  .vis select{ font-weight:500; outline:none; }
+  .vis.block{ width:100%; justify-content:space-between; }
+
+  /* drag from your inspiration */
+  .tray2{ margin-top:24px; }
+  .tray2 .head{ display:flex; gap:8px; align-items:baseline; margin:0 0 8px 4px; }
+  .tray2 .head b{ font-size:13px; }
+  .tray2 ul{ display:flex; gap:12px; overflow-x:auto; padding:0 0 8px; margin:0; list-style:none; }
+  .tray2 li{ display:flex; align-items:center; gap:10px; width:220px; flex-shrink:0; padding:10px; background:#fff; border-radius:16px; box-shadow:var(--shadow); cursor:grab; font-size:13px; }
+  .tray2 li .art, .tray2 li .ph{ width:44px; height:44px; aspect-ratio:auto; border-radius:9px; flex-shrink:0; }
+  .tray2 li .ph{ background:var(--paper); }
+  .tray2 li span{ min-width:0; }
+  .tray2 li b{ display:block; font-weight:400; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tray2 li small{ display:block; color:var(--fnt); font-size:12px; }
+  .dropzone{ margin:-8px; padding:8px; border-radius:24px; transition:.15s; }
+  .dropzone.over{ background:var(--accent-soft); box-shadow:0 0 0 2px var(--accent); }
+  .tray.over{ outline:2px solid var(--accent); outline-offset:6px; border-radius:16px; background:var(--accent-soft); }
 
   /* ---------- wrap-up sheet ---------- */
   .scrim{ position:fixed; inset:0; background:rgba(24,24,25,0.28); backdrop-filter:blur(3px); display:none; align-items:flex-start; justify-content:center; z-index:60; overflow-y:auto; padding:48px 16px; }
@@ -285,7 +320,7 @@
   <aside class="sidebar">
     <div class="brand" onclick="go('counter')">bakingsoda<span>.</span></div>
     <nav class="nav">
-      <div class="navrow" data-nav="counter" onclick="go('counter')">the counter</div>
+      <div class="navrow" data-nav="counter" onclick="go('counter')">your inspiration</div>
       <div class="navrow" onclick="toast('not part of this mockup')">all projects</div>
     </nav>
     <div class="navlabel">projects</div>
@@ -296,12 +331,17 @@
 
   <main>
     <section id="view-counter" class="view pad">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap">
+        <h1 class="syne" style="margin:0;font-size:30px;font-weight:700">your inspiration</h1>
+        <button class="btn primary" id="startTop" onclick="startNew([...S.sel])">start a project</button>
+      </div>
       <div class="capture">
         <input placeholder="paste anything — a tweet, a pin, a substack post, a pdf" onkeydown="if(event.key==='Enter'){ this.value=''; toast('saved'); }">
       </div>
       <div class="chips">
         <button class="chip on">everything</button><button class="chip">pinterest</button><button class="chip">x</button><button class="chip">github</button>
         <button class="chip select" id="selectBtn" onclick="toggleSelecting()">select</button>
+        <button class="chip" id="clearBtn" style="display:none" onclick="clearSel()">clear</button>
       </div>
       <div class="masonry" id="masonry"></div>
     </section>
@@ -313,20 +353,20 @@
             <input id="nameInput" class="name-input" placeholder="untitled" autocomplete="off" oninput="S.name=this.value">
             <input id="descInput" class="desc-input" placeholder="what is it? one line is plenty." autocomplete="off" oninput="S.desc=this.value">
           </div>
-          <div class="stagehead"><span class="n">01</span><h2>inspiration</h2><span class="sub">what fed it</span><span class="sub count" id="pickedCount"></span></div>
-          <div class="tray" id="tray"></div>
+          <div class="stagehead"><span class="n">01</span><h2>made from</h2><span class="sub">drag things in, or click them</span><span class="sub count" id="pickedCount"></span></div>
+          <div class="tray" id="tray" ondragover="if(dragId){event.preventDefault();this.classList.add('over')}" ondragleave="this.classList.remove('over')" ondrop="this.classList.remove('over');if(dragId&&!S.picked.includes(dragId)){S.picked.push(dragId);renderNew()}"></div>
           <input class="field" placeholder="or paste a link" onkeydown="if(event.key==='Enter')pasteInspo(this)">
-          <div class="fromcounter"><span class="sub">from your counter</span><span class="line"></span></div>
+          <div class="fromcounter"><span class="sub">from your inspiration</span><span class="line"></span></div>
           <div class="picker" id="picker"></div>
         </div>
         <div class="side">
           <div class="card">
-            <h4>start it as</h4>
-            <div class="choice" id="startChoice"></div>
+            <h4>status</h4>
+            <div id="startChoice"></div>
           </div>
           <div class="card">
-            <h4>who sees it</h4>
-            <div class="sub" style="color:var(--mut)">just you, for now</div>
+            <h4>visibility</h4>
+            <div id="startVis"></div>
           </div>
           <button class="btn primary" onclick="createProject()">start it</button>
         </div>
@@ -338,11 +378,6 @@
   </main>
 </div>
 
-<div class="actionbar" id="actionbar">
-  <span class="n" id="selCount"></span>
-  <button class="clear" onclick="clearSel()">clear</button>
-  <button class="btn primary" style="padding:9px 16px" onclick="startNew([...S.sel])">start a project →</button>
-</div>
 
 <div class="scrim" id="scrim" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
@@ -362,12 +397,27 @@
 /* ------------------------------------------------------------------
    vocabulary — copied from src/components/display/labels.ts
    ------------------------------------------------------------------ */
-const STATUS_LABEL = { fermenting:'fermenting', in_the_oven:'in the oven', fully_baked:'fully baked', flat:'flat' };
+const STATUS_LABEL = { fermenting:'collecting inspiration', in_the_oven:'in the oven', fully_baked:'ready to serve', flat:'orphaned' };
 const STATUS_DOT   = { fermenting:'#f5a623', in_the_oven:'#2aa19a', fully_baked:'#84cc16', flat:'#93939c' };
 const STAGES = ['inspiration','process','output'];
 const STAGE_LABEL = { inspiration:'inspiration', process:'process', output:'out in the world' };
 const STAGE_HINT  = { inspiration:'what fed it', process:'how it got made', output:'what shipped' };
-const VISIBILITY_LABEL = { private:'private', unlisted:'anyone with the link', public:'public' };
+const VISIBILITY_LABEL = { private:'private', public:'public', unlisted:'unlisted' };
+const VISIBILITY_HINT  = { private:'just you', public:'shows on your profile', unlisted:'anyone with the link' };
+const TRACK = ['fermenting','in_the_oven','fully_baked'];
+let dragId = null;
+
+/* the two controls the real header uses: status slider, visibility menu */
+function sliderHTML(value, fn, { orphan=true, vertical=false } = {}){
+  const at = TRACK.indexOf(value), off = value==='flat';
+  return `<div class="slider"><div class="track ${off?'off':''} ${vertical?'v':''}" role="radiogroup" aria-label="status" ${vertical?'style="width:100%"':''}>
+    ${at>=0?`<span class="thumb" style="transform:${vertical?'translateY':'translateX'}(${at*100}%)"></span>`:''}
+    ${TRACK.map(s=>`<button class="${s===value?'on':''}" role="radio" aria-checked="${s===value}" onclick="${fn}('${s}')"><span class="dot" style="background:${STATUS_DOT[s]}"></span>${STATUS_LABEL[s]}</button>`).join('')}
+  </div>${orphan?`<button class="orph ${off?'on':''}" onclick="${fn}('${off?'fermenting':'flat'}')">${STATUS_LABEL.flat}</button>`:''}</div>`;
+}
+function visHTML(value, fn, block=false){
+  return `<label class="vis ${block?'block':''}"><span class="k">visibility</span><select onchange="${fn}(this.value)">${Object.keys(VISIBILITY_LABEL).map(v=>`<option value="${v}" ${v===value?'selected':''}>${VISIBILITY_LABEL[v]} — ${VISIBILITY_HINT[v]}</option>`).join('')}</select></label>`;
+}
 
 /* sample artifacts: kind is link / image / file / note, platform is free text */
 const SEED = [
@@ -388,7 +438,7 @@ const SKIP_PROCESS = [
   { d:'2026-12-02', kind:'note', description:'bought a $40 thermal printer off marketplace. it smells like a fax machine' },
   { d:'2026-12-05', kind:'image', title:'first print', description:'hello world, upside down', art:'print', notes:2 },
   { d:'2026-12-09', kind:'link', platform:'figma', title:'two-color dithering', art:'fig' },
-  { d:'2026-12-14', kind:'note', description:'the counter prints itself every sunday at 9am' },
+  { d:'2026-12-14', kind:'note', description:'my saved links print themselves every sunday at 9am' },
 ];
 const TRY_LINKS = ['github.com/katie/receipt-zine', 'x.com/katie/status/sunday-print'];
 const TODAY = new Date('2026-11-30T12:00:00');
@@ -401,7 +451,7 @@ function fresh(){
   return {
     view:'counter', selecting:false, sel:new Set(),
     arts: SEED.map(a => ({...a, inProjects:[...a.inProjects]})),
-    picked:[], name:'', desc:'', startStatus:'fermenting',
+    picked:[], name:'', desc:'', startStatus:'fermenting', startVis:'private',
     project:null,
   };
 }
@@ -452,7 +502,6 @@ function go(view){
   if (view==='new') renderNew();
   if (view==='project') renderProject();
   if (view==='done') renderDone();
-  $('actionbar').classList.toggle('show', view==='counter' && S.sel.size>0);
   renderSidebar();
   syncMocknav();
   window.scrollTo(0,0);
@@ -467,7 +516,7 @@ function renderSidebar(flash){
 }
 
 /* ------------------------------------------------------------------
-   the counter
+   your inspiration
    ------------------------------------------------------------------ */
 function renderCounter(){
   $('masonry').innerHTML = S.arts.map(a => {
@@ -477,8 +526,8 @@ function renderCounter(){
   $('masonry').classList.toggle('selecting', S.selecting);
   $('selectBtn').classList.toggle('on', S.selecting);
   $('selectBtn').textContent = S.selecting ? 'done' : 'select';
-  $('selCount').textContent = `${S.sel.size} selected`;
-  $('actionbar').classList.toggle('show', S.sel.size>0);
+  $('startTop').textContent = S.sel.size ? `start a project with ${S.sel.size}` : 'start a project';
+  $('clearBtn').style.display = S.sel.size ? '' : 'none';
 }
 function toggleSelecting(){ S.selecting = !S.selecting; if(!S.selecting) S.sel.clear(); renderCounter(); syncMocknav(); }
 function cardClick(id){
@@ -505,11 +554,13 @@ function renderNew(){
     : `<div class="tray-empty">pick a few things below</div>`;
   $('picker').innerHTML = S.arts.map(a => {
     const also = a.inProjects.length && !a.art ? `<span class="tagchip also">also in ${esc(a.inProjects[0])}</span>` : '';
-    return `<div class="mini pick ${S.picked.includes(a.id)?'taken':''}" onclick="togglePick('${a.id}')">${miniHTML(a, also)}</div>`;
+    return `<div class="mini pick ${S.picked.includes(a.id)?'taken':''}" draggable="true" ondragstart="dragId='${a.id}'" ondragend="dragId=null" onclick="togglePick('${a.id}')">${miniHTML(a, also)}</div>`;
   }).join('');
-  $('startChoice').innerHTML = ['fermenting','in_the_oven'].map(s =>
-    `<button class="opt ${S.startStatus===s?'on':''}" onclick="S.startStatus='${s}';renderNew()"><span class="dot" style="background:${STATUS_DOT[s]}"></span><b>${STATUS_LABEL[s]}</b><span class="s">${s==='fermenting'?'just collecting':'building it now'}</span></button>`).join('');
+  $('startChoice').innerHTML = sliderHTML(S.startStatus, 'pickStart', { orphan:false, vertical:true });
+  $('startVis').innerHTML = visHTML(S.startVis, 'pickVis', true);
 }
+function pickStart(s){ S.startStatus = s; renderNew(); }
+function pickVis(v){ S.startVis = v; }
 function togglePick(id){ S.picked.includes(id) ? S.picked = S.picked.filter(x=>x!==id) : S.picked.push(id); renderNew(); }
 function pasteInspo(input){
   const url = input.value.trim().replace(/^https?:\/\//,''); if(!url) return;
@@ -520,7 +571,7 @@ function pasteInspo(input){
 function createProject(){
   const name = S.name.trim() || 'untitled';
   const P = {
-    name, slug:slugify(name), desc:S.desc.trim(), status:S.startStatus, visibility:'private',
+    name, slug:slugify(name), desc:S.desc.trim(), status:S.startStatus, visibility:S.startVis,
     shareToken:'k3v9x2qm7d', tags:[], cover:null,
     rows:{ inspiration: S.picked.map(id => ({ id, at:new Date(TODAY) })), process:[], output:[] },
     today:new Date(TODAY), skipped:false, nudge:false, nudgeDone:false, wrapSeen:false, finishedAt:null,
@@ -541,8 +592,9 @@ function phaseOf(){
 function renderProject(){
   const P = S.project; if(!P) return;
   const shareUrl = `bakingsoda.dev/s/${P.shareToken}`;
-  const statusSel = `<label class="pill"><span class="dot" style="background:${STATUS_DOT[P.status]}"></span><select onchange="setStatus(this.value)">${Object.entries(STATUS_LABEL).map(([v,l])=>`<option value="${v}" ${v===P.status?'selected':''}>${l}</option>`).join('')}</select></label>`;
-  const visSel = `<label class="pill"><select onchange="setVis(this.value)">${Object.entries(VISIBILITY_LABEL).map(([v,l])=>`<option value="${v}" ${v===P.visibility?'selected':''}>${l}</option>`).join('')}</select></label>`;
+  const visSel = visHTML(P.visibility, 'setVis');
+  const inProj = new Set(STAGES.flatMap(s => P.rows[s].map(r => r.id)));
+  const trayItems = S.arts.filter(a => !inProj.has(a.id) && a.kind!=='note');
   const shareBits = P.visibility==='private' ? '' : `<button class="btn primary" style="padding:6px 14px" onclick="toast('copied')">copy share link</button><a class="textbtn" onclick="toast('${shareUrl}')">view as a visitor ↗</a>`;
   const tags = P.tags.map((t,i)=>`<button class="tag" onclick="S.project.tags.splice(${i},1);renderProject()">#${esc(t)} ×</button>`).join('');
 
@@ -557,19 +609,20 @@ function renderProject(){
     const here = new Set(rows.map(r=>r.id));
     const canAdd = S.arts.some(a => !here.has(a.id) && a.kind!=='note');
     const tries = st==='output' ? TRY_LINKS.filter(u => !P.rows.output.some(r => art(r.id).url===u)) : [];
-    return `<section class="stage">
+    return `<section class="stage"><div class="dropzone" ondragover="if(dragId){event.preventDefault();this.classList.add('over')}" ondragleave="if(!this.contains(event.relatedTarget))this.classList.remove('over')" ondrop="this.classList.remove('over');dropInto('${st}')">
       <div class="stagehead"><span class="n">0${i+1}</span><h2>${STAGE_LABEL[st]}</h2><span class="sub">${STAGE_HINT[st]}</span></div>
       <div class="capture"><input placeholder="${st==='output'?'paste where it lives now':st==='process'?'paste a link, or jot what happened':'paste a link or image'}" onkeydown="if(event.key==='Enter')paste('${st}',this)"></div>
       ${tries.length?`<div class="tries">${tries.map(u=>`<button onclick="addOutput('${u}')">${u}</button>`).join('')}</div>`:''}
-      ${canAdd?`<button class="addfrom" onclick="toast('opens your counter')">+ add from your counter</button>`:''}
+      ${canAdd?`<button class="addfrom" onclick="toast('opens your inspiration')">+ add from your inspiration</button>`:''}
       <div class="stack">${cards || `<div class="empty">nothing here yet</div>`}</div>
-    </section>`;
+    </div></section>`;
   }).join('');
 
   $('view-project').innerHTML = `
     <header class="card phead">
-      <div class="top"><h1>${esc(P.name)}</h1>${statusSel}</div>
+      <div class="top"><h1>${esc(P.name)}</h1></div>
       ${P.desc?`<p class="desc">${esc(P.desc)}</p>`:''}
+      <div style="margin-top:16px">${sliderHTML(P.status, 'setStatus')}</div>
       <div class="row">
         ${visSel}${shareBits}
         <span class="vsep"></span>
@@ -577,6 +630,7 @@ function renderProject(){
       </div>
     </header>
     ${P.nudge?`<div class="nudge new"><p>sounds like it's <b>in the oven</b>.</p><button class="softbtn" onclick="setStatus('in_the_oven')">move it</button><button class="textbtn" onclick="S.project.nudge=false;S.project.nudgeDone=true;renderProject()">not yet</button></div>`:''}
+    ${trayItems.length?`<section class="tray2"><div class="head"><b>your inspiration</b><span class="sub">drag into a stage</span></div><ul>${trayItems.map(a=>`<li draggable="true" ondragstart="dragId='${a.id}'" ondragend="dragId=null">${a.art?`<div class="art art-${a.art}"></div>`:`<span class="ph"></span>`}<span><b>${esc(labelOf(a))}</b><small>${esc(source(a))}</small></span></li>`).join('')}</ul></section>`:''}
     <div class="stages">${stages}</div>`;
   renderSidebar();
   syncMocknav();
@@ -587,6 +641,12 @@ function setStatus(s){
   renderProject();
 }
 function setVis(v){ S.project.visibility = v; renderProject(); }
+function dropInto(stage){
+  const P = S.project, id = dragId; dragId = null;
+  if (!id || P.rows[stage].some(r => r.id===id)) return;
+  addRow(stage, art(id)); renderProject();
+  if (stage==='output' && !P.wrapSeen && P.status!=='fully_baked') setTimeout(openWrap, 500);
+}
 function lastActivity(){
   const P = S.project;
   return new Date(Math.max(...STAGES.flatMap(s => P.rows[s].map(r => +r.at))));
@@ -594,7 +654,7 @@ function lastActivity(){
 function takeOut(stage, id){
   const P = S.project; P.rows[stage] = P.rows[stage].filter(r => r.id !== id);
   if (P.cover===id) P.cover = null;
-  renderProject(); toast('still on your counter');
+  renderProject(); toast('still in your inspiration');
 }
 function addRow(stage, a, at){
   const P = S.project;
@@ -642,6 +702,8 @@ function openWrap(){
   W = { status: P.status==='fully_baked' ? P.status : 'fully_baked', cover: P.cover || (pics.at(-1)||{}).id || null, visibility: P.visibility };
   renderWrap(); $('scrim').classList.add('show');
 }
+function wrapStatus(s){ W.status = s; renderWrap(); }
+function wrapVis(v){ W.visibility = v; renderWrap(); }
 function closeSheet(){ $('scrim').classList.remove('show'); }
 function renderWrap(){
   const P = S.project;
@@ -650,9 +712,9 @@ function renderWrap(){
   $('sheet').innerHTML = `
     <h2>it's out there.</h2>
     <p class="lede">all optional.</p>
-    <section><h5>status</h5><div class="row3">${['in_the_oven','fully_baked','flat'].map(s=>`<button class="opt ${W.status===s?'on':''}" onclick="W.status='${s}';renderWrap()"><span class="dot" style="background:${STATUS_DOT[s]}"></span><b>${STATUS_LABEL[s]}</b></button>`).join('')}</div></section>
+    <section><h5>status</h5>${sliderHTML(W.status, 'wrapStatus')}</section>
     <section><h5>cover</h5><div class="covers">${pics.map(a=>`<button class="cover ${W.cover===a.id?'on':''}" onclick="W.cover='${a.id}';renderWrap()"><div class="art art-${a.art}"></div><span>${esc(labelOf(a))}</span></button>`).join('')}</div></section>
-    <section><h5>who sees it</h5><div class="row3">${Object.entries(VISIBILITY_LABEL).map(([v,l])=>`<button class="opt ${W.visibility===v?'on':''}" onclick="W.visibility='${v}';renderWrap()"><b>${l}</b></button>`).join('')}</div>
+    <section><h5>visibility</h5>${visHTML(W.visibility, 'wrapVis', true)}
       ${W.visibility==='private'?'':`<div class="sharebox"><code class="mono">bakingsoda.dev/s/${P.shareToken}</code><button class="btn primary" style="padding:6px 14px" onclick="toast('copied')">copy</button></div>`}
     </section>
     <div class="foot"><button class="btn quiet" onclick="closeSheet()">later</button><button class="btn primary" onclick="saveWrap()">save</button></div>`;
@@ -676,7 +738,7 @@ function renderDone(){
   const days = Math.round((P.finishedAt - started)/86400000);
   const cover = P.cover ? `<div class="art art-${art(P.cover).art}"></div>` : '';
   $('view-done').innerHTML = `
-    <div class="done-head"><h1>${esc(P.name)} is fully baked.</h1><p>${fmt(started)} → ${fmt(P.finishedAt)} · ${days>=14?Math.round(days/7)+' weeks':days+' days'}</p></div>
+    <div class="done-head"><h1>${esc(P.name)} is ready to serve.</h1><p>${fmt(started)} → ${fmt(P.finishedAt)} · ${days>=14?Math.round(days/7)+' weeks':days+' days'}</p></div>
     <div class="graph" id="graph"><svg id="graphSvg"></svg>
       <div class="col" id="gIn"><div class="colhead"><b>inspiration</b><span class="sub">${ins.length}</span></div>${ins.map(node).join('')}</div>
       <div class="col"><div class="colhead"><b>process</b><span class="sub">${P.rows.process.length}</span></div>
@@ -686,7 +748,7 @@ function renderDone(){
     </div>
     <div class="done-actions">
       <button class="btn ink" onclick="go('project')">open the project</button>
-      <button class="btn quiet" onclick="go('counter')">back to the counter</button>
+      <button class="btn quiet" onclick="go('counter')">back to your inspiration</button>
       ${P.visibility==='private' ? `<a class="link" onclick="openWrap()">share it →</a>` : `<a class="link" onclick="toast('copied')">copy share link</a>`}
     </div>`;
   requestAnimationFrame(drawEdges);
@@ -710,12 +772,12 @@ function syncMocknav(){
   const ph = phaseOf(), P = S.project;
   document.querySelectorAll('.mocknav .phases button').forEach(b => b.classList.toggle('on', b.dataset.phase===ph));
   let hint;
-  if (S.view==='counter') hint = P ? 'the counter, after.' : S.sel.size ? 'start a project from these.' : 'click a few cards.';
-  else if (S.view==='new') hint = 'name it, then start it.';
+  if (S.view==='counter') hint = P ? 'your inspiration, after.' : S.sel.size ? 'start a project with these.' : 'click a few cards, or just start a project.';
+  else if (S.view==='new') hint = 'drag a few things into made from, name it, start it.';
   else if (S.view==='done') hint = 'done. reset to walk it again.';
   else if (!P.skipped && !P.rows.output.length) hint = 'jot something under process, then skip ahead.';
-  else if (!P.rows.output.length) hint = 'paste a link under out in the world.';
-  else hint = 'try the visibility menu in the header.';
+  else if (!P.rows.output.length) hint = 'drag something into a stage, or paste a link under out in the world.';
+  else hint = 'try the status slider and visibility menu.';
   $('hint').textContent = hint;
   $('skipBtn').hidden = !(S.view==='project' && P && !P.skipped);
 }

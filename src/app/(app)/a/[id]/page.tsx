@@ -42,7 +42,7 @@ export default async function ArtifactPage({
   return (
     <main className="mx-auto max-w-5xl px-4 py-6 md:px-10 md:py-9">
       <Link href={project ? `/projects/${project.slug}` : "/board"} className="text-sm text-mut hover:text-ink">
-        ← {project ? project.name : "the counter"}
+        ← {project ? project.name : "your inspiration"}
       </Link>
 
       <div className="mt-3 flex flex-wrap items-start justify-between gap-3">

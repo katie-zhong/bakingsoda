@@ -16,4 +16,6 @@ Conventions:
   gray canvas, white cards, off-black ink, ONE soda-orange accent;
   all other color enters as data. Radius: containers 14–16, interactive
   elements pill. Never ship anything that looks AI-generated.
-- Status vocabulary: fermenting / in the oven / fully baked / flat.
+- Status vocabulary: collecting inspiration / in the oven / ready to serve /
+  orphaned. No other baking puns in product copy; "the counter" is
+  "your inspiration".

@@ -1,7 +1,7 @@
 /**
- * Small per-stage controls: pull something already on the counter into
+ * Small per-stage controls: pull something already in your inspiration into
  * this stage, and take a card back out. Taking it out of a stage never
- * deletes it; it stays on the counter.
+ * deletes it; it stays in your inspiration.
  */
 "use client";
 
@@ -19,7 +19,7 @@ export function AddFromCounter({ projectId, stage, options }: { projectId: strin
     <select
       value=""
       disabled={pending}
-      aria-label="add something from your counter"
+      aria-label="add something from your inspiration"
       onChange={(e) => {
         const artifactId = e.target.value;
         if (!artifactId) return;
@@ -30,7 +30,7 @@ export function AddFromCounter({ projectId, stage, options }: { projectId: strin
       }}
       className="mt-2 w-full rounded-full border border-dashed border-bor bg-transparent px-3 py-1.5 text-xs text-mut focus:outline-none"
     >
-      <option value="">{pending ? "adding…" : "+ add from your counter"}</option>
+      <option value="">{pending ? "adding…" : "+ add from your inspiration"}</option>
       {options.map((o) => (
         <option key={o.id} value={o.id}>
           {o.label}
@@ -47,7 +47,7 @@ export function RemoveFromStage({ projectId, stage, artifactId }: { projectId: s
     <button
       type="button"
       disabled={pending}
-      title="take out of this stage (stays on your counter)"
+      title="take out of this stage (stays in your inspiration)"
       onClick={() =>
         start(async () => {
           await removeFromProject({ projectId, stage, artifactId });
